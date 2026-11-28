@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Van typmachine tot Heimdall</title>
+<meta name="description" content="Van de typmachine tot Heimdall: speel ons pixelspel en merk zelf waar het misloopt.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VATmiraal">
+<meta property="og:title" content="Van typmachine tot Heimdall">
+<meta property="og:description" content="Van de typmachine tot Heimdall: speel ons pixelspel en merk zelf waar het misloopt.">
+<meta property="og:url" content="https://vatmiraal.be/heimdall/game/index.html">
+<meta property="og:image" content="https://vatmiraal.be/heimdall/game/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 /* VOICE: playful but precise, a short game in the VATmiraal house style
    IDEA: an accounting office that evolves era by era (this build: eras 1 and 2)
@@ -32,6 +42,8 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
 #scene{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated;border-radius:10px;background:#eeece6;cursor:pointer;touch-action:manipulation;box-shadow:var(--shadow)}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,5vw,64px);border-radius:10px;background:rgba(15,15,15,.8);color:#f8f8f6;opacity:0;pointer-events:none;transition:opacity .5s var(--ease)}
 .ov.show{opacity:1;pointer-events:auto}
+/* the intro may be taller than the scene: it grows downward instead of being cut off */
+#ovIntro{bottom:auto;min-height:100%;z-index:5}
 .ov .k{font-size:13px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:rgba(248,248,246,.55);margin:0 0 12px}
 .ov h2{font-size:clamp(28px,4.4vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:0 0 12px;text-wrap:balance}
 .ov p{font-size:clamp(15px,1.6vw,20px);color:rgba(248,248,246,.8);margin:0 0 22px;max-width:40em}
@@ -41,6 +53,16 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line2)}
 .btn[disabled]{opacity:.4;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap}
+.kc{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.55em;margin-left:.5em;padding:0 .35em;border:1px solid currentColor;border-bottom-width:2px;border-radius:5px;font:600 .72em/1 inherit;font-family:inherit;opacity:.6;vertical-align:.08em}
+.kco{display:none}.haskeys .kco{display:inline-flex}
+#bShopX .kc{margin-left:.4em}
+.cbtns button{position:relative}.cbtns .kc{position:absolute;top:5px;right:6px;margin:0;font-size:10.5px}
+.share{margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--line2)}
+.share .kick{margin-bottom:8px}
+.share .sh{display:flex;gap:6px;flex-wrap:wrap}
+.share .sh a,.share .sh button{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+.share .sh a:hover,.share .sh button:hover{border-color:var(--ink)}
+.share .sh .nat{background:var(--mark);border-color:var(--mark);color:#fff}
 .hint{position:absolute;left:16px;bottom:16px;max-width:min(520px,80%);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--muted);opacity:0;transform:translateY(6px);transition:opacity .4s var(--ease),transform .4s var(--ease);pointer-events:none}
 .hint.show{opacity:1;transform:none}
 .ban{position:absolute;left:16px;right:calc(28% + 6px);top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);box-shadow:var(--shadow);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.4;opacity:0;transform:translateY(-6px);transition:opacity .35s var(--ease),transform .35s var(--ease);pointer-events:none}
@@ -205,16 +227,16 @@ body.shopOpen #shopBg{display:block;position:fixed;inset:0;z-index:8;background:
     </section>
     <button id="shopBar" hidden><b id="shopL"></b><span id="shopS"></span></button>
     <div class="acts" id="acts">
-      <button id="tap"><span id="lTap"></span><span class="keys" id="keys"></span></button>
+      <button id="tap"><span id="lTap"></span><span class="keys" id="keys"></span><kbd class="kc kco">⌨</kbd></button>
       <div id="codes" hidden><div class="inv" id="invBox"><span class="kick" id="lInv"></span><b id="invTxt"></b><span class="res" id="invRes"></span></div><div class="cbtns"><button data-c="n" id="cN"></button><button data-c="v" id="cV"></button><button data-c="eu" id="cE"></button><button data-c="rc" id="cR" hidden></button></div></div>
       <div id="todoW" hidden><div class="inv" id="tdBox"><span class="kick" id="lTd"></span><b id="tdSup"></b><span class="verd" id="tdV"></span><span class="why" id="tdWhy"></span><span class="res" id="tdRes"></span></div><div class="cbtns two"><button id="bHandle"></button><button id="bForce"></button></div><p class="rnote" id="tdN"></p></div>
       <div id="evW" hidden><div class="inv" id="evBox"><span class="kick" id="lEv"></span><b id="evTxt"></b><span class="agl" id="evAg"></span><span class="res" id="evRes"></span></div><div class="cbtns two"><button id="bEvOk"></button><button id="bEvBad"></button></div></div>
       <div id="chk" hidden><div class="inv" id="chkBox"><span class="kick" id="lChk"></span><b id="chkSup"></b><span class="agl" id="chkAg"></span><q id="chkWhy"></q><span class="res" id="chkRes"></span></div><div class="cbtns two"><button id="bOk"></button><button id="bBad"></button></div><p class="rnote" id="chkN"></p></div>
       <section class="card" id="rules" hidden><p class="kick" id="lRules"></p><div id="ruleRows"></div><p class="rnote" id="rNote"></p></section>
-      <button id="fill" hidden><span id="lFill"></span><small id="vFill"></small><i class="cd" id="fillCd"></i></button>
+      <button id="fill" hidden><span id="lFill"></span><small id="vFill"></small><kbd class="kc kco">␣</kbd><i class="cd" id="fillCd"></i></button>
     </div>
     <section class="card" id="upsCard" aria-label="upgrades">
-      <div class="shopHd"><p class="kick" id="lUps"></p><span id="lPause"></span><button id="bShopX" aria-label="✕">✕</button></div>
+      <div class="shopHd"><p class="kick" id="lUps"></p><span id="lPause"></span><button id="bShopX" aria-label="✕">✕<kbd class="kc kco">Esc</kbd></button></div>
       <div class="ups" id="ups"><div class="owned" id="owned" hidden></div></div>
     </section>
     <div class="foot"><span id="lNote"></span><button id="bReset"></button></div>
@@ -257,7 +279,7 @@ const S={
   eu:'<b>1 januari 1993.</b> De Europese eenheidsmarkt. Goederen die vanuit een andere lidstaat naar je klant vertrekken, worden intracommunautaire verwervingen. Je pakket kent die code nog niet.',
   y2kWarn:'<b>1997.</b> Over drie jaar is het 2000. Weet je pakket dat?',euro:'<b>1 januari 1999.</b> De euro bestaat. Je klanten betalen nog drie jaar in frank, dit spel liep al vooruit.',
   y2kBug:'<b>31 december 1999.</b> De millenniumbug slaat toe: een deel van je boekingen staat plots in het jaar 1900.',y2kOk:'<b>31 december 1999.</b> De millenniumpatch doet zijn werk. Je boekingen overleven de jaarwisseling.',
-  imp:'Importeren',pickOk:'Juist: {s}.',pickBad:'Fout: {s} was {c}.',invK:'Volgende factuur',trayEmpty:'De bak is leeg',hCode:'Kies de juiste btw-code (of druk 1, 2, 3), of houd Importeren vast.',
+  imp:'Importeren',pickOk:'Juist: {s}.',pickBad:'Fout: {s} was {c}.',invK:'Volgende factuur',trayEmpty:'De bak is leeg',hCode:'Kies de juiste btw-code, of houd Importeren vast.',
   code:{n:'Normaal tarief',v:'Verlaagd tarief',eu:'Intracommunautaire verwerving',rc:'Verlegd',imp:'Invoer',h6:'6%, overgangsregeling',h12:'12%',pdf:'geen geldige factuur, Peppol-factuur vragen',d100:'Volle aftrek',d50:'Aftrek 50%',pro:'Aftrek volgens pro rata',abc:'Driehoeksverkeer, geen verwerving in België',none:'Geen aftrek'},codeB4:{n:'Normaal',v:'Verlaagd',eu:'IC-verwerving',rc:'Verlegd'},
 
 
@@ -303,7 +325,7 @@ const S={
   explRag:['Volgens het btw-wetboek is dit {c}.','Bron: Wetboek van de btw. Antwoord: {c}.','Ik heb de wet erbij genomen. {c}.','Zie het btw-wetboek, ergens. {c}.','De wet zegt {c}, denk ik met 99% zekerheid.','Volgens mijn bronnen: {c}.','Ik citeer de wet: {c}.','Op basis van de wet en mijn intuïtie: {c}.','Het wetboek is duidelijk: {c}.'],
   res5:{catchA:'Goed gezien: {s} was {c}. De agent zegt dat hij het begrijpt. Volgende keer weer {a}.',catch:'Goed gezien: {s} was {c}. De agent past zich aan.',ok:'Juist: {s} klopt.',miss:'Gemist: {s} was {c}, niet {a}.',syco:'Fout: {s} was wel {c}. De agent verontschuldigt zich en neemt je fout over.'},
   sup5:{be:['Garage Janssens · onderhoud bedrijfswagen','Kantoorhandel Maes · toner','Webbureau Peeters · nieuwe website','Schoonmaakbedrijf Claes · kantoorschoonmaak'],food:['Traiteur Hendrickx · broodjes','Boekhandel De Letter · vakboeken','Bakkerij Wouters · taarten voor het personeel'],eu:['Müller GmbH · onderdelen, geleverd vanuit Duitsland','Dupont SARL · stoelen, geleverd vanuit Frankrijk','Van Dijk BV · rekken, geleverd vanuit Nederland'],svc:['Software Ltd · licenties, gevestigd in Ierland','Ads Inc · online advertenties, gevestigd in Ierland','Consult BV · advies, gevestigd in Nederland'],mask:['Apotheek Peeters · mondmaskers','Groothandel Medi · hydroalcoholische gel','Apotheek Maes · mondmaskers en gel'],hotel:['Hotel Ter Duinen · overnachting in april, gereserveerd op 20 februari'],pdf:['Drukkerij Wouters · factuur als pdf per mail'],uk:['Smith Ltd · onderdelen, verzonden vanuit Engeland','Brown & Co · stoffen, verzonden vanuit Schotland'],car:['Leasing Peeters · leasing personenwagen van de zaakvoerder','Garage Janssens · nieuwe banden voor een personenwagen'],mix:['Elektro Claes · laptops voor de praktijk van dokter Maes, die ook belaste esthetische behandelingen doet','Kantoorhandel Maes · meubilair voor een school met een belaste cafetaria'],abc:['Müller GmbH · machines, rechtstreeks van Duitsland naar de Franse afnemer van je klant'],exm:['Advocaat Wouters · advies voor een vzw zonder belaste handelingen','Webbureau Peeters · website voor een verzekeringsmakelaar']},
-  hChk:'Je agents boeken alles zelf. Klopt wat ze boekten? Jij bent de steekproef (of druk 1 en 2).',
+  hChk:'Je agents boeken alles zelf. Klopt wat ze boekten? Jij bent de steekproef.',
   heavyP:'Waarvan {k} zware fouten: aftrek of driehoeksverkeer helemaal fout. Die tellen drie keer.',
   why5:'Bij elk van de {n} fouten vroeg de controleur waarom. Het antwoord van de agent klonk telkens overtuigend, maar had geen enkele bron.',
   m20:'<b>4 mei 2020.</b> Mondmaskers en hydroalcoholische gels gaan tijdelijk naar 6%. Je agent kent dat tarief niet: hij leerde van facturen van vóór de crisis.',
@@ -324,7 +346,7 @@ const S={
   codeS:{n:'21%',v:'6%',eu:'IC-verwerving',rc:'Verlegd'},
   specFrown:'Je btw-specialist fronst bij de regels in het rood.',excK:'Uitzondering',excEmpty:'Geen uitzonderingen. Het ERP boekt alles zelf.',excN:'nog {n}',
   sup4:{be:['Garage Janssens · onderhoud bedrijfswagen','Kantoorhandel Maes · toner','Webbureau Peeters · nieuwe website'],food:['Traiteur Hendrickx · broodjes','Boekhandel De Letter · vakboeken'],eu:['Müller GmbH · onderdelen, geleverd vanuit Duitsland','Dupont SARL · stoelen, geleverd vanuit Frankrijk'],svc:['Software Ltd · licenties, gevestigd in Ierland','Ads Inc · online advertenties, gevestigd in Ierland','Consult BV · advies, gevestigd in Nederland']},
-  hRules:'Zet elke standaardregel op de juiste code. Boek de uitzonderingen zelf (of druk 1 tot 4).',hRuleCost:'Niet genoeg geld voor de consultant.',
+  hRules:'Zet elke standaardregel op de juiste code. Boek de uitzonderingen zelf.',hRuleCost:'Niet genoeg geld voor de consultant.',
   shop4K:'Op naar tijdperk 4',shop4H:'Het jaar 2000. Kies je ERP.',kAuto:'Boekt zelf',kExc:'Uitzonderingen',kRule:'Regel wijzigen',free:'gratis',
   erps:{oddoo:['Oddoo','Open source en de goedkoopste. Snel opgezet, maar herkent niet alles.'],onlijn:['Exact Onlijn','In de cloud, voor kantoren als het jouwe. Herkent de meeste facturen.'],sapp:['SAPperlot','Duur, groot en snel. Herkent bijna alles. Elke regelwijziging doet een consultant, en die rekent aan.']},
   euro2:'<b>1 januari 2002.</b> Euromunten en -biljetten. Je klanten betalen niet meer in frank.',
@@ -347,7 +369,7 @@ const S={
   sheets:{visi:['VisiKalk','De eerste, en de goedkoopste. Kleine bladen: de diskette zit snel vol.'],lotto:['Lotto 1-2-3','Groter, sneller, met macro\'s. Een kleine gok bij elke run.'],exsel:['Exsel','De snelste, met het doortrekken dat iedereen kopieert.']},
   kKeys:'Aanslagen per rij',kFill:'Rijen per keer',kRisk:'Risico per keer',kCool:'Wachttijd',low:'laag',mid:'middel',high:'hoger',
   buy:'Kopen',soonK:'Einde tijdperk {n}',soonH:'Einde van het spel.',soonP:'Je score tot nu toe. De btw-controleur heeft maar een paar facturen gezien. De rest staat nog in de boeken.',
-  sc:['Omzet','Boetes','Score'],more:'Verder spelen',again:'Opnieuw beginnen',
+  sc:['Omzet','Boetes','Score'],shareH:'Deel je score',shareNat:'Delen',shareCopy:'Kopieer link',shareMail:'E-mail',shareFin:'Zeventig jaar btw-boekhouding in tien minuten: {e} omzet, {f} aan boetes. Hoeveel fouten laat jij in de boeken?',shareBk:'Ik hield mijn AI-agent, weigerde Heimdall en ging in {y} failliet. Doe jij het beter?',more:'Verder spelen',again:'Opnieuw beginnen',
   note:'Alle cijfers in dit spel zijn fictief.',reset:'Opnieuw beginnen',sure:'Zeker? Tik nog eens.',sndOn:'Geluid aan',sndOff:'Geluid uit',musOn:'Muziek aan',musOff:'Muziek uit',scene:'Een boekhoudkantoor. Tik om te typen.'},
  en:{title:'From typewriter to Heimdall',
   iK:'A game of about ten minutes',iH:'From typewriter to Heimdall',iP:'Run an accounting office through six eras, from the typewriter to Heimdall. Each era lasts one and a half to two minutes. Earn as much as you can with as few errors as you can. Every error the tax auditor finds costs a fine.',start:'Start',jump:'Or start at era',
@@ -380,7 +402,7 @@ const S={
   eu:'<b>1 January 1993.</b> The European single market. Goods shipped to your client from another member state become intra-EU acquisitions. Your package does not know that code yet.',
   y2kWarn:'<b>1997.</b> In three years it will be 2000. Does your package know?',euro:'<b>1 January 1999.</b> The euro exists. Your clients will pay in francs for three more years; this game ran ahead.',
   y2kBug:'<b>31 December 1999.</b> The millennium bug strikes: part of your bookings are suddenly dated 1900.',y2kOk:'<b>31 December 1999.</b> The millennium patch does its job. Your bookings survive New Year.',
-  imp:'Import',pickOk:'Right: {s}.',pickBad:'Wrong: {s} was {c}.',invK:'Next invoice',trayEmpty:'The tray is empty',hCode:'Pick the right VAT code (or press 1, 2, 3), or hold Import.',
+  imp:'Import',pickOk:'Right: {s}.',pickBad:'Wrong: {s} was {c}.',invK:'Next invoice',trayEmpty:'The tray is empty',hCode:'Pick the right VAT code, or hold Import.',
   code:{n:'Standard rate',v:'Reduced rate',eu:'Intra-EU acquisition',rc:'Reverse charge',imp:'Import',h6:'6%, transitional rule',h12:'12%',pdf:'not a valid invoice, request a Peppol invoice',d100:'Full deduction',d50:'50% deduction',pro:'Deduction by pro rata',abc:'Triangulation, no acquisition in Belgium',none:'No deduction'},codeB4:{n:'Standard',v:'Reduced',eu:'IC acquisition',rc:'Reverse'},
 
 
@@ -426,7 +448,7 @@ const S={
   explRag:['According to the VAT Code this is {c}.','Source: the VAT Code. Answer: {c}.','I looked up the law. {c}.','See the VAT Code, somewhere. {c}.','The law says {c}, I think, with 99% certainty.','According to my sources: {c}.','I quote the law: {c}.','Based on the law and my intuition: {c}.','The Code is clear: {c}.'],
   res5:{catchA:'Well spotted: {s} was {c}. The agent says it understands. Next time: {a} again.',catch:'Well spotted: {s} was {c}. The agent adapts.',ok:'Right: {s} is correct.',miss:'Missed: {s} was {c}, not {a}.',syco:'Wrong: {s} really was {c}. The agent apologises and adopts your mistake.'},
   sup5:{be:['Garage Janssens · company car service','Maes office supplies · toner','Peeters web agency · new website','Claes cleaning · office cleaning'],food:['Hendrickx catering · sandwiches','De Letter bookshop · trade books','Wouters bakery · cakes for the staff'],eu:['Müller GmbH · parts, shipped from Germany','Dupont SARL · chairs, shipped from France','Van Dijk BV · racks, shipped from the Netherlands'],svc:['Software Ltd · licences, established in Ireland','Ads Inc · online ads, established in Ireland','Consult BV · advice, established in the Netherlands'],mask:['Peeters pharmacy · face masks','Medi wholesale · hand gel','Maes pharmacy · masks and gel'],hotel:['Hotel Ter Duinen · stay in April, booked on 20 February'],pdf:['Wouters printers · invoice as a PDF by email'],uk:['Smith Ltd · parts, shipped from England','Brown & Co · fabrics, shipped from Scotland'],car:['Peeters leasing · director\'s passenger car lease','Garage Janssens · new tyres for a passenger car'],mix:['Claes electrics · laptops for Dr Maes\'s practice, which also does taxable cosmetic treatments','Maes office supplies · furniture for a school with a taxable cafeteria'],abc:['Müller GmbH · machines, straight from Germany to your client\'s French customer'],exm:['Wouters law firm · advice for a non-profit with no taxable activity','Peeters web agency · website for an insurance broker']},
-  hChk:'Your agents book everything themselves. Is what they booked correct? You are the sample check (or press 1 and 2).',
+  hChk:'Your agents book everything themselves. Is what they booked correct? You are the sample check.',
   heavyP:'Of which {k} serious errors: deduction or triangulation completely wrong. Those count three times.',
   why5:'For each of the {n} errors the auditor asked why. The agent\'s answer sounded convincing every time, but had no source at all.',
   m20:'<b>4 May 2020.</b> Face masks and hand gel temporarily go to 6%. Your agent does not know that rate: it learned from invoices from before the crisis.',
@@ -447,7 +469,7 @@ const S={
   codeS:{n:'21%',v:'6%',eu:'IC acquisition',rc:'Reverse'},
   specFrown:'Your VAT specialist frowns at the rules in red.',excK:'Exception',excEmpty:'No exceptions. The ERP books everything itself.',excN:'{n} left',
   sup4:{be:['Garage Janssens · company car service','Maes office supplies · toner','Peeters web agency · new website'],food:['Hendrickx catering · sandwiches','De Letter bookshop · trade books'],eu:['Müller GmbH · parts, shipped from Germany','Dupont SARL · chairs, shipped from France'],svc:['Software Ltd · licences, established in Ireland','Ads Inc · online ads, established in Ireland','Consult BV · advice, established in the Netherlands']},
-  hRules:'Set each default rule to the right code. Book the exceptions yourself (or press 1 to 4).',hRuleCost:'Not enough money for the consultant.',
+  hRules:'Set each default rule to the right code. Book the exceptions yourself.',hRuleCost:'Not enough money for the consultant.',
   shop4K:'On to era 4',shop4H:'The year 2000. Pick your ERP.',kAuto:'Books itself',kExc:'Exceptions',kRule:'Rule change',free:'free',
   erps:{oddoo:['Oddoo','Open source and the cheapest. Quick to set up, but does not recognise everything.'],onlijn:['Exact Onlijn','In the cloud, for firms like yours. Recognises most invoices.'],sapp:['SAPperlot','Expensive, big and fast. Recognises almost everything. Every rule change is done by a consultant, who bills for it.']},
   euro2:'<b>1 January 2002.</b> Euro coins and notes. Your clients no longer pay in francs.',
@@ -470,7 +492,7 @@ const S={
   sheets:{visi:['VisiKalk','The first, and the cheapest. Small sheets: the floppy fills up fast.'],lotto:['Lotto 1-2-3','Bigger, faster, with macros. A small gamble every run.'],exsel:['Exsel','The fastest, with the fill-down everyone copies.']},
   kKeys:'Keystrokes per row',kFill:'Rows per fill',kRisk:'Risk per fill',kCool:'Cooldown',low:'low',mid:'medium',high:'higher',
   buy:'Buy',soonK:'End of era {n}',soonH:'End of the game.',soonP:'Your score so far. The tax auditor has only seen a handful of invoices. The rest are still in the books.',
-  sc:['Revenue','Fines','Score'],more:'Keep playing',again:'Start over',
+  sc:['Revenue','Fines','Score'],shareH:'Share your score',shareNat:'Share',shareCopy:'Copy link',shareMail:'Email',shareFin:'Seventy years of VAT bookkeeping in ten minutes: {e} in revenue, {f} in fines. How many errors do you leave in the books?',shareBk:'I kept my AI agent, turned down Heimdall and went bankrupt in {y}. Can you do better?',more:'Keep playing',again:'Start over',
   note:'All figures in this game are fictional.',reset:'Start over',sure:'Sure? Tap again.',sndOn:'Sound on',sndOff:'Sound off',musOn:'Music on',musOff:'Music off',scene:'An accounting office. Tap to type.'},
  fr:{title:'De la machine à écrire à Heimdall',
   iK:'Un jeu d\'environ dix minutes',iH:'De la machine à écrire à Heimdall',iP:'Dirigez un bureau comptable à travers six époques, de la machine à écrire à Heimdall. Chaque époque dure une minute et demie à deux minutes. Gagnez le plus possible avec le moins d\'erreurs possible. Chaque erreur que trouve le contrôleur TVA coûte une amende.',start:'Commencer',jump:'Ou commencer à l\'époque',
@@ -503,7 +525,7 @@ const S={
   eu:'<b>1er janvier 1993.</b> Le marché unique européen. Les biens expédiés à votre client depuis un autre État membre deviennent des acquisitions intracommunautaires. Votre logiciel ne connaît pas encore ce code.',
   y2kWarn:'<b>1997.</b> Dans trois ans, nous serons en 2000. Votre logiciel le sait-il ?',euro:'<b>1er janvier 1999.</b> L\'euro existe. Vos clients paieront encore trois ans en francs ; ce jeu a pris un peu d\'avance.',
   y2kBug:'<b>31 décembre 1999.</b> Le bogue de l\'an 2000 frappe : une partie de vos écritures est soudain datée de 1900.',y2kOk:'<b>31 décembre 1999.</b> Le correctif an 2000 fait son travail. Vos écritures passent le Nouvel An.',
-  imp:'Importer',pickOk:'Correct : {s}.',pickBad:'Faux : {s} était {c}.',invK:'Facture suivante',trayEmpty:'Le bac est vide',hCode:'Choisissez le bon code TVA (ou appuyez sur 1, 2, 3), ou maintenez Importer.',
+  imp:'Importer',pickOk:'Correct : {s}.',pickBad:'Faux : {s} était {c}.',invK:'Facture suivante',trayEmpty:'Le bac est vide',hCode:'Choisissez le bon code TVA, ou maintenez Importer.',
   code:{n:'Taux normal',v:'Taux réduit',eu:'Acquisition intracommunautaire',rc:'Autoliquidation',imp:'Importation',h6:'6 %, régime transitoire',h12:'12 %',pdf:'pas une facture valable, demander une facture Peppol',d100:'Déduction totale',d50:'Déduction de 50 %',pro:'Déduction selon le prorata',abc:'Opération triangulaire, pas d\'acquisition en Belgique',none:'Pas de déduction'},codeB4:{n:'Normal',v:'Réduit',eu:'Acquisition IC',rc:'Autoliquidation'},
   keepH:'Rester avec {a}',keepD:'Votre agent comptabilise déjà tout lui-même, non ? Gratuit, et vous le connaissez.',era6b:['Époque 6','Sans Heimdall','Votre agent continue de comptabiliser, à toute vitesse et sûr à 99 %. À partir de 2028, l\'administration fiscale regarde.'],
   p26a:'<b>1er janvier 2026.</b> Chaque facture B2B belge est désormais structurée et électronique, via Peppol. Votre agent les lit, et les comptabilise comme toujours.',
@@ -546,7 +568,7 @@ const S={
   explRag:['Selon le Code TVA, c\'est {c}.','Source : le Code TVA. Réponse : {c}.','J\'ai consulté la loi. {c}.','Voir le Code TVA, quelque part. {c}.','La loi dit {c}, je pense, avec 99 % de certitude.','Selon mes sources : {c}.','Je cite la loi : {c}.','Sur la base de la loi et de mon intuition : {c}.','Le Code est clair : {c}.'],
   res5:{catchA:'Bien vu : {s} était {c}. L\'agent dit qu\'il a compris. La prochaine fois : de nouveau {a}.',catch:'Bien vu : {s} était {c}. L\'agent s\'adapte.',ok:'Correct : {s} est juste.',miss:'Raté : {s} était {c}, pas {a}.',syco:'Faux : {s} était bien {c}. L\'agent s\'excuse et adopte votre erreur.'},
   sup5:{be:['Garage Janssens · entretien d\'une voiture de société','Fournitures Maes · toner','Agence web Peeters · nouveau site web','Nettoyage Claes · nettoyage des bureaux'],food:['Traiteur Hendrickx · sandwiches','Librairie De Letter · livres professionnels','Boulangerie Wouters · gâteaux pour le personnel'],eu:['Müller GmbH · pièces, expédiées d\'Allemagne','Dupont SARL · chaises, expédiées de France','Van Dijk BV · rayonnages, expédiés des Pays-Bas'],svc:['Software Ltd · licences, établi en Irlande','Ads Inc · publicités en ligne, établi en Irlande','Consult BV · conseil, établi aux Pays-Bas'],mask:['Pharmacie Peeters · masques buccaux','Grossiste Medi · gel hydroalcoolique','Pharmacie Maes · masques et gel'],hotel:['Hôtel Ter Duinen · nuitée en avril, réservée le 20 février'],pdf:['Imprimerie Wouters · facture en PDF par e-mail'],uk:['Smith Ltd · pièces, expédiées d\'Angleterre','Brown & Co · tissus, expédiés d\'Écosse'],car:['Leasing Peeters · leasing de la voiture du gérant','Garage Janssens · pneus neufs pour une voiture'],mix:['Électricité Claes · ordinateurs portables pour le cabinet du docteur Maes, qui fait aussi des traitements esthétiques taxés','Fournitures Maes · mobilier pour une école avec une cafétéria taxée'],abc:['Müller GmbH · machines, directement d\'Allemagne vers le client français de votre client'],exm:['Cabinet d\'avocats Wouters · conseil pour une ASBL sans opérations taxées','Agence web Peeters · site web pour un courtier en assurances']},
-  hChk:'Vos agents comptabilisent tout eux-mêmes. Ce qu\'ils ont comptabilisé est-il correct ? C\'est vous l\'échantillon (ou appuyez sur 1 et 2).',
+  hChk:'Vos agents comptabilisent tout eux-mêmes. Ce qu\'ils ont comptabilisé est-il correct ? C\'est vous l\'échantillon.',
   heavyP:'Dont {k} erreurs graves : déduction ou opération triangulaire complètement fausse. Elles comptent trois fois.',
   why5:'Pour chacune des {n} erreurs, le contrôleur a demandé pourquoi. La réponse de l\'agent semblait chaque fois convaincante, mais n\'avait aucune source.',
   m20:'<b>4 mai 2020.</b> Les masques buccaux et le gel hydroalcoolique passent temporairement à 6 %. Votre agent ne connaît pas ce taux : il a appris sur des factures d\'avant la crise.',
@@ -566,7 +588,7 @@ const S={
   codeS:{n:'21 %',v:'6 %',eu:'Acquisition IC',rc:'Autoliq.'},
   specFrown:'Votre spécialiste TVA fronce les sourcils devant les règles en rouge.',excK:'Exception',excEmpty:'Pas d\'exceptions. L\'ERP comptabilise tout lui-même.',excN:'encore {n}',
   sup4:{be:['Garage Janssens · entretien d\'une voiture de société','Fournitures Maes · toner','Agence web Peeters · nouveau site web'],food:['Traiteur Hendrickx · sandwiches','Librairie De Letter · livres professionnels'],eu:['Müller GmbH · pièces, expédiées d\'Allemagne','Dupont SARL · chaises, expédiées de France'],svc:['Software Ltd · licences, établi en Irlande','Ads Inc · publicités en ligne, établi en Irlande','Consult BV · conseil, établi aux Pays-Bas']},
-  hRules:'Réglez chaque règle par défaut sur le bon code. Comptabilisez vous-même les exceptions (ou appuyez sur 1 à 4).',hRuleCost:'Pas assez d\'argent pour le consultant.',
+  hRules:'Réglez chaque règle par défaut sur le bon code. Comptabilisez vous-même les exceptions.',hRuleCost:'Pas assez d\'argent pour le consultant.',
   shop4K:'En route vers l\'époque 4',shop4H:'L\'an 2000. Choisissez votre ERP.',kAuto:'Comptabilise seul',kExc:'Exceptions',kRule:'Modifier une règle',free:'gratuit',
   erps:{oddoo:['Oddoo','Open source et le moins cher. Vite installé, mais ne reconnaît pas tout.'],onlijn:['Exact Onlijn','Dans le cloud, pour des bureaux comme le vôtre. Reconnaît la plupart des factures.'],sapp:['SAPperlot','Cher, grand et rapide. Reconnaît presque tout. Chaque modification de règle passe par un consultant, qui la facture.']},
   euro2:'<b>1er janvier 2002.</b> Pièces et billets en euros. Vos clients ne paient plus en francs.',
@@ -588,7 +610,7 @@ const S={
   sheets:{visi:['VisiKalk','Le premier, et le moins cher. Petites feuilles : la disquette est vite pleine.'],lotto:['Lotto 1-2-3','Plus grand, plus rapide, avec des macros. Un petit pari à chaque passage.'],exsel:['Exsel','Le plus rapide, avec la recopie que tout le monde imite.']},
   kKeys:'Frappes par ligne',kFill:'Lignes par recopie',kRisk:'Risque par recopie',kCool:'Recharge',low:'faible',mid:'moyen',high:'plus élevé',
   buy:'Acheter',soonK:'Fin de l\'époque {n}',soonH:'Fin du jeu.',soonP:'Votre score jusqu\'ici. Le contrôleur TVA n\'a vu qu\'une poignée de factures. Le reste est encore dans les livres.',
-  sc:['Chiffre d\'affaires','Amendes','Score'],more:'Continuer à jouer',again:'Recommencer',
+  sc:['Chiffre d\'affaires','Amendes','Score'],shareH:'Partagez votre score',shareNat:'Partager',shareCopy:'Copier le lien',shareMail:'E-mail',shareFin:'Soixante-dix ans de comptabilité TVA en dix minutes : {e} de chiffre d\'affaires, {f} d\'amendes. Combien d\'erreurs laissez-vous dans les livres ?',shareBk:'J\'ai gardé mon agent IA, refusé Heimdall et fait faillite en {y}. Faites-vous mieux ?',more:'Continuer à jouer',again:'Recommencer',
   note:'Tous les chiffres de ce jeu sont fictifs.',reset:'Recommencer',sure:'Sûr ? Touchez encore.',sndOn:'Son activé',sndOff:'Son coupé',musOn:'Musique activée',musOff:'Musique coupée',scene:'Un bureau comptable. Touchez pour taper.'}
 };
 
@@ -678,7 +700,10 @@ function evTick(dt){if(s.phase!=='play')return;s.evT=(s.evT??10)-dt;
   if(s.ev)evMiss();s.ev={k,t:s.te};if(!s.ev1){s.ev1=true;banner('ev1')}}
 let lastEv=null;
 /* key hints only where there is a keyboard */
-const HASKEYS=matchMedia('(hover: hover) and (pointer: fine)').matches,kh=n=>HASKEYS?` (${n})`:'';
+const HASKEYS=matchMedia('(hover: hover) and (pointer: fine)').matches;
+/* desktop and laptop: each button shows its key as a small keycap */
+function setK(el,txt,k){const sig=txt+'|'+(HASKEYS?k:'');if(el.dataset.k===sig)return;el.dataset.k=sig;el.textContent=txt;if(HASKEYS&&k){const b=document.createElement('kbd');b.className='kc';b.textContent=k;el.appendChild(b)}}
+if(HASKEYS)document.documentElement.classList.add('haskeys');
 function judgeEv(saysOk){const e=s.ev;if(!e||s.phase!=='play')return;
   if(saysOk){evMiss();lastEv={res:'miss',k:e.k,t:performance.now()};snd('warn')}else{bookEvent(EVADV5);if(e.k==='brx')s.ukStale=.05;lastEv={res:'catch',k:e.k,t:performance.now()};snd('key')}
   s.ev=null;arm=1}
@@ -782,8 +807,8 @@ function text(){
   $('bNL').classList.toggle('on',s.lang==='nl');$('bEN').classList.toggle('on',s.lang==='en');$('bFR').classList.toggle('on',s.lang==='fr');
   $('bSnd').textContent=s.snd?L.sndOn:L.sndOff;$('bSnd').setAttribute('aria-pressed',s.snd);
   $('bMus').textContent=s.mus?L.musOn:L.musOff;$('bMus').setAttribute('aria-pressed',s.mus);
-  $('fill').hidden=s.era<2||s.era>=4;$('tap').hidden=s.era>=3;$('codes').hidden=s.era<3||s.era>=5;$('chk').hidden=!(s.era===5||(s.era===6&&!s.heim));$('todoW').hidden=!(s.era===6&&s.heim);$('bForce').textContent=L.bForce;$('lChk').textContent=L.chkK;$('bOk').textContent=L.bOk+kh(1);$('bBad').textContent=L.bBad+kh(2);$('rules').hidden=s.era!==4;$('lRules').textContent=L.rulesK;$('cR').textContent=L.code.rc;renderRules();$('acts').classList.toggle('two',s.era===2);
-  $('lFill').textContent=s.era===3?L.imp:L.fill;$('lInv').textContent=L.invK;$('cN').textContent=L.code.n;$('cV').textContent=L.code.v;$('cE').textContent=L.codeB4.eu;
+  $('fill').hidden=s.era<2||s.era>=4;$('tap').hidden=s.era>=3;$('codes').hidden=s.era<3||s.era>=5;$('chk').hidden=!(s.era===5||(s.era===6&&!s.heim));$('todoW').hidden=!(s.era===6&&s.heim);setK($('bForce'),L.bForce,'2');$('lChk').textContent=L.chkK;setK($('bOk'),L.bOk,'1');setK($('bBad'),L.bBad,'2');$('rules').hidden=s.era!==4;$('lRules').textContent=L.rulesK;setK($('cR'),L.code.rc,'4');renderRules();$('acts').classList.toggle('two',s.era===2);
+  $('lFill').textContent=s.era===3?L.imp:L.fill;$('lInv').textContent=L.invK;setK($('cN'),L.code.n,'1');setK($('cV'),L.code.v,'2');setK($('cE'),L.codeB4.eu,'3');
   renderUps();if(s.phase!=='play')openModal();if(banKey)banner(banKey,banArg,true);
   ui(true);
 }
@@ -817,7 +842,7 @@ function ui(force){
     $('lTd').textContent=tpl(L.tdK,{n:fmt(s.todo.length)});
     $('tdSup').textContent=t?L.cases[t[0]][0]:(s.up.crit&&s.up.mail&&s.up.app?L.tdAuto:L.tdNone);
     const ty=t?CASES[t[0]]:null;$('tdV').className='verd '+(ty==='q'?'q':ty==='e'?'e':'x');$('tdV').hidden=!t;$('tdV').textContent=ty==='q'?L.vQ:ty==='e'?L.vE:L.vX;
-    $('tdWhy').textContent=t?L.cases[t[0]][1]:'';$('bHandle').textContent=t?L.cases[t[0]][2]:L.bHandle;
+    $('tdWhy').textContent=t?L.cases[t[0]][1]:'';setK($('bHandle'),t?L.cases[t[0]][2]:L.bHandle,'1');
     $('bHandle').disabled=$('bForce').disabled=!t||s.phase!=='play';
     const lp=lastPick&&lastPick.res&&performance.now()-lastPick.t<1600?lastPick:null;
     $('tdBox').classList.toggle('ok',!!lp&&lp.res==='handled');$('tdBox').classList.toggle('bad',!!lp&&(lp.res==='forced'||lp.res==='caught'));
@@ -829,7 +854,7 @@ function ui(force){
       $('evAg').innerHTML=e?tpl(L.evAg,{a:L.agents[s.agent][0],x:'<b>'+L.ev[k][1]+'</b>'}):'';
       $('evRes').textContent=le&&!e?tpl(L.evRes[le.res],{c:L.ev[le.k][2]}):e?tpl(L.evLeft,{t:Math.max(0,Math.ceil(14-(s.te-e.t)))}):'';
       $('evBox').classList.toggle('ok',!!le&&!e&&le.res==='catch');$('evBox').classList.toggle('bad',!!le&&!e&&le.res!=='catch');
-      $('bEvOk').disabled=$('bEvBad').disabled=!e;$('bEvOk').textContent=L.bOk+kh(3);$('bEvBad').textContent=L.bBad+kh(4)}}
+      $('bEvOk').disabled=$('bEvBad').disabled=!e;setK($('bEvOk'),L.bOk,'3');setK($('bEvBad'),L.bBad,'4')}}
   if(s.era===5||(s.era===6&&!s.heim)){const c=s.card;
     $('chkSup').textContent=c?L.sup5[c[1]][c[4]%L.sup5[c[1]].length]:L.chkNone;
     $('chkAg').innerHTML=c?tpl(L.chkAg,{a:L.agents[s.agent][0],c:'<b>'+L.code[c[2]]+'</b>'}):'';
@@ -841,7 +866,7 @@ function ui(force){
     $('chkN').textContent=tpl(L.chkN,{b:fmt(s.done),k:fmt(s.checked)})}
   if(s.era===4){
     $('lInv').textContent=L.excK;$('invTxt').textContent=s.exq<1?L.excEmpty:L.sup4[s.nextCat][s.nextI%L.sup4[s.nextCat].length]+' · '+tpl(L.excN,{n:fmt(s.exq)});
-    $('cE').hidden=false;$('cR').hidden=!s.svc;for(const [id,k] of [['cN','n'],['cV','v'],['cE','eu'],['cR','rc']])$(id).textContent=L.codeB4[k];$('codes').querySelector('.cbtns').style.gridTemplateColumns=`repeat(${s.svc?4:3},minmax(0,1fr))`;
+    $('cE').hidden=false;$('cR').hidden=!s.svc;for(const [id,k,n] of [['cN','n','1'],['cV','v','2'],['cE','eu','3'],['cR','rc','4']])setK($(id),L.codeB4[k],n);$('codes').querySelector('.cbtns').style.gridTemplateColumns=`repeat(${s.svc?4:3},minmax(0,1fr))`;
     $('codes').querySelectorAll('.cbtns button').forEach(b=>b.disabled=s.exq<1);
     const lp=lastPick&&performance.now()-lastPick.t<1100?lastPick:null;
     $('invBox').classList.toggle('ok',!!lp&&lp.ok);$('invBox').classList.toggle('bad',!!lp&&!lp.ok);$('invRes').textContent=lp?(lp.ok?tpl(L.pickOk,{s:lp.sup}):tpl(L.pickBad,{s:lp.sup,c:L.code[lp.right]})):'';
@@ -1106,6 +1131,7 @@ function openModal(){
   }else if(s.phase==='bankrupt'){
     h=`<p class="kick">${tpl(L.bkK,{y:Math.floor(year())})}</p><h2>${L.bkH}</h2><p>${tpl(L.bkP,{a:L.agents[s.agent][0],n:fmt(s.caught6||0)})}</p>
       <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div class="r"><b>${money(s.hours)}</b><span>${L.bkCash}</span></div></div>
+      ${shareBlock(tpl(L.shareBk,{y:Math.floor(year())}))}
       <div class="row">${snap6?`<button class="btn" data-act="retry6">${L.bkRetry}</button>`:''}<button class="btn ghost" data-act="again">${L.again}</button></div>`;
   }else if(s.phase==='finale'){
     const why=['some','some','no','no','q','art'];let rows='';
@@ -1115,6 +1141,7 @@ function openModal(){
       <table class="fin"><thead><tr><th>${L.finC[0]}</th><th>${L.finC[1]}</th><th>${L.finC[2]}</th><th>${L.finC[3]}</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div><b>${money(s.earned-s.fines)}</b><span>${L.sc[2]}</span></div></div>
       <p class="brand">${L.brand}</p><p class="small">vatmiraal.be · ${L.note}</p>
+      ${shareBlock(tpl(L.shareFin,{e:money(s.earned),f:money(s.fines)}))}
       <div class="row"><button class="btn" data-act="more">${L.more}</button><button class="btn ghost" data-act="again">${L.again}</button></div>`;
   }else if(s.phase==='shop'&&s.era===4){
     h=`<p class="kick">${L.shop5K}</p><h2>${L.shop5H}</h2><p>${tpl(L.shopP,{h:money(s.hours)})}</p>
@@ -1145,7 +1172,7 @@ function openModal(){
   sh.querySelectorAll('[data-erp]').forEach(b=>b.onclick=()=>pickErp(b.dataset.erp));
   sh.querySelectorAll('[data-agent]').forEach(b=>b.onclick=()=>pickAgent(b.dataset.agent));
   sh.querySelectorAll('[data-heim]').forEach(b=>b.onclick=()=>b.dataset.heim==='1'?pickHeim():pickNoHeim());
-  sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act));
+  sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act,b));
   const f=sh.querySelector('button:not([disabled])');if(f)setTimeout(()=>f.focus(),50);
 }
 function doReview(i){
@@ -1156,7 +1183,19 @@ function doReview(i){
   const found=pick.reduce((a,j)=>a+(fl[j]!=='0'?1:0),0),heavy=pick.reduce((a,j)=>a+(fl[j]==='A'?1:0),0),fw=found+heavy*(HEAVY-1);
   s.foundE[s.era]=found;s.fines+=fw*A.fine;s.hours=Math.max(0,s.hours-fw*A.fine);s.rev={stage:'res',n,found,heavy,fw,lunch:i};snd(found?'warn':'ding');openModal();save();
 }
-function act(a){
+/* sharing: the link always points to the game on vatmiraal.be, in the player's language */
+const SHARE_URL='https://vatmiraal.be/heimdall/game/index.html';
+let shareMsg='';
+function shareBlock(msg){shareMsg=msg;const u=SHARE_URL+'?lang='+s.lang,full=msg+' '+u,e=encodeURIComponent;
+  const links=[['LinkedIn','https://www.linkedin.com/feed/?shareActive=true&text='+e(full)],['WhatsApp','https://wa.me/?text='+e(full)],['Bluesky','https://bsky.app/intent/compose?text='+e(full)],['X','https://x.com/intent/post?text='+e(msg)+'&url='+e(u)],[L.shareMail,'mailto:?subject='+e(document.title)+'&body='+e(msg+'\n\n'+u)]];
+  return`<div class="share"><p class="kick">${L.shareH}</p><div class="sh">${navigator.share?`<button class="nat" data-act="shareNat">${L.shareNat}</button>`:''}${links.map(([n,h])=>`<a href="${h}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}<button data-act="shareCopy">${L.shareCopy}</button></div></div>`}
+function shareUrl(){return SHARE_URL+'?lang='+s.lang}
+async function shareCopy(btn){const txt=shareMsg+' '+shareUrl();let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(e){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(_){}ta.remove()}
+  if(ok&&btn){btn.textContent='✓ '+L.shareCopy;setTimeout(()=>{btn.textContent=L.shareCopy},1800)}}
+function act(a,btn){
+  if(a==='shareNat'){navigator.share({title:document.title,text:shareMsg,url:shareUrl()}).catch(()=>{});return}
+  if(a==='shareCopy'){shareCopy(btn);return}
   if(a==='next'){if(s.era<6){s.phase='shop'}else{s.phase='soon'}openModal();save()}
   else if(a==='retry6'){retry6()}
   else if(a==='more'){s.phase='free';$('modal').classList.remove('show');Music.duck(false);save()}
@@ -1275,6 +1314,18 @@ function lcd(x,y,p,small){ // 2000s flat screen: thin dark bezel, ERP list scrol
   R(x+w/2-1,y-7,2,5,'#3a3c44');R(x+w/2-6,y-2,12,2,'#3a3c44');
 }
 function laptop(x,y){R(x,y-12,18,11,'#3a3c44');R(x+1,y-11,16,9,'#c9d6ea');R(x-2,y-1,22,2,'#8a8f99')}
+/* the VAT specialist: tweed jacket, bow tie, glasses and the code book. He stays with the firm, so his hair greys era by era */
+function specialist(fx,fy,t){const L0=fx-8,T=fy-44,P=(x,y,w,h,c)=>R(L0+x,T+y,w,h,c);
+  const hair=['#3a2a1e','#3a2a1e','#6b6258','#9a958c','#c9c6bf','#e6e4de'][s.era-1]||'#3a2a1e',jac='#5a5a3c',jacD='#46462e';
+  const look=(t%7)<5.6,flip=(t%7)>6.5,bl=(t%4.7)<.12;
+  P(4,1,8,3,hair);P(3,3,2,4,hair);P(11,3,2,4,hair);P(4,4,8,9,C.skin);
+  if(!bl){P(5,8,2,1,C.ink);P(9,8,2,1,C.ink)}P(4,7,3,3,'#2a2c34');P(9,7,3,3,'#2a2c34');P(5,8,1,1,look?'#cfe0f0':C.skin);P(10,8,1,1,look?'#cfe0f0':C.skin);P(7,8,2,1,'#2a2c34');P(6,11,4,1,'#a5745a');
+  P(2,13,12,16,jac);P(6,13,4,8,'#f8f8f6');P(6,14,4,2,'#98302f');P(7,14,2,2,'#7a2424');P(2,13,1,16,jacD);P(13,13,1,16,jacD);P(4,22,1,4,jacD);
+  // the code book, held open at chest height; a page turns now and then
+  P(0,19,16,9,C.mark);P(1,19,6,8,'#f8f8f6');P(9,19,6,8,'#f8f8f6');P(7,19,2,9,'#c9a227');
+  for(let i=0;i<3;i++){P(2,21+i*2,4,1,C.pline);P(10,21+i*2,4,1,C.pline)}if(flip)P(8,17,6,10,'#e8e8e4');
+  P(0,24,2,3,C.skin);P(14,24,2,3,C.skin);
+  P(4,29,3,13,'#2a2c34');P(9,29,3,13,'#2a2c34');P(3,42,4,2,C.ink);P(9,42,4,2,C.ink)}
 function robot(x,y,t,i){ // small agent: boxy head with a face screen, antenna, rolling base
   const b=Math.round(Math.sin(t*4+i)*1);y+=b;
   R(x+5,y-24,1,3,'#3a3c44');R(x+4,y-25,3,1,Math.floor(t*2+i)%2?C.acc:'#e0a030');
@@ -1413,6 +1464,7 @@ function draw(){
   }
   for(let i=0;i<staff;i++)if(SLOTS[i][1]>=100)drawStaff(i);
   for(let i=flies.length-1;i>=0;i--){const f=flies[i];f.t+=1/60;const k=Math.min(1,f.t/.6);const sx=142,sy=D-30;const x=sx+(28-sx)*k,y=sy+(92-sy)*k-Math.sin(k*Math.PI)*24;R(x,y,6,8,C.paper);R(x+1,y+2,4,1,C.pline);R(x+1,y+4,3,1,C.pline);if(k>=1)flies.splice(i,1)}
+  if(s.up.spec&&(s.vat||e2))specialist(72,152,t);
   if(e5){const n=1+s.up.agents;for(let i=0;i<n;i++)robot(16+i*34,170,t,i)}
   drawAuditor();
   arm=Math.max(0,arm-.08);sweep=Math.max(0,sweep-.03);macroFlash=Math.max(0,macroFlash-.025);
