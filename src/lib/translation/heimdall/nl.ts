@@ -4,7 +4,10 @@ export const messages = {
 		kicker: 'Binnenkort',
 		sub: 'Boekhouden op uitzondering: het routinewerk geautomatiseerd, enkel de complexe gevallen voor jou. Heimdall komt eraan.',
 		notify: 'Schrijf me in voor een pilotlicentie →',
-		back: '← Terug naar home'
+		back: '← Terug naar home',
+		gameTitle: 'Zeventig jaar btw-boekhouding in tien minuten',
+		gameSub: 'Van de typmachine tot Heimdall: speel ons pixelspel en merk zelf waar het misloopt.',
+		gameCta: 'Speel het spel'
 	},
 	form: {
 		kicker: 'Heimdall-pilotlicentie',

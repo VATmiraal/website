@@ -4,7 +4,11 @@ export const messages = {
 		kicker: 'Coming soon',
 		sub: 'Exception-based accounting: the routine automated, only the complex cases for you. Heimdall is coming soon.',
 		notify: 'Sign me up for a pilot license →',
-		back: '← Back to home'
+		back: '← Back to home',
+		gameTitle: 'Seventy years of VAT bookkeeping in ten minutes',
+		gameSub:
+			'From the typewriter to Heimdall: play our pixel game and see for yourself where it goes wrong.',
+		gameCta: 'Play the game'
 	},
 	form: {
 		kicker: 'Heimdall pilot license',
