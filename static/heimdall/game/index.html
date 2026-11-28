@@ -178,6 +178,7 @@ body.shopOpen #shopBg{display:block;position:fixed;inset:0;z-index:8;background:
 .big .r b{color:var(--risk)}
 .who{font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 14px}
 .have{font-size:14px;color:var(--faint)}
+.tlt{display:flex;align-items:center;gap:6px;margin:16px 0 2px;font-size:13px;color:var(--muted)}.tlt span{margin-right:4px}.tlt button{min-width:32px;min-height:30px;border:1px solid var(--line2);border-radius:8px;background:var(--card);font:inherit;font-weight:700;cursor:pointer}.tlt button.on{background:var(--ink);color:#f8f8f6;border-color:var(--ink)}
 .tl{margin:6px 0 18px}.tl svg{display:block;width:100%;height:auto}.tl .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:8px}.tl .lg b{color:var(--acc);font-variant-numeric:tabular-nums;margin-right:4px}.tl h3{font-size:13px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin:0 0 8px}.have b{color:var(--ink);font-variant-numeric:tabular-nums}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){#ovIntro:not(.show){display:none}#ovIntro.show{position:relative;inset:auto;margin-top:8px;padding:22px 20px}#ovIntro h2{font-size:30px}#ovIntro p{font-size:15px;margin-bottom:16px}.rrow{grid-template-columns:1fr}.rrow .seg{justify-content:flex-start}.cbtns button{font-size:15px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hint{position:static;max-width:none;margin-top:8px;font-size:13px}.ban{position:static;margin-top:8px}.top{gap:8px}.top h1{font-size:15px}.goal b{font-size:24px}.st b{font-size:18px}#tap,#fill{min-height:58px;font-size:17px}.ups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.up{grid-template-columns:1fr;gap:3px;padding:9px 10px;align-content:start}.up .n{font-size:13.5px;line-height:1.25}.up .n em{margin-left:4px;font-size:12px}.up .c{grid-row:auto;align-self:start;font-size:13px}.up .d{display:none}.up .fx{font-size:11.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.card{padding:14px}.stats{gap:8px 14px;margin-top:12px}.st{padding-top:7px}.st span{font-size:11.5px}}
@@ -1142,6 +1143,9 @@ function timeline(era){
   const legend=bl.map(([t,id],i)=>`<span><b>${i+1} · ${mmss(t)}</b>${L.U[id][0]}</span>`).join('');
   return`<div class="tl"><h3>${L.tlH}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.tlH}"><line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="rgba(15,15,15,.14)"/><path d="${area}" fill="#eef0f7"/><path d="${line}" fill="none" stroke="#2c3e76" stroke-width="2"/>${marks}${ticks}${lab}</svg><div class="lg">${legend}</div></div>`;
 }
+/* the final score shows the timeline of every era played, era 6 first; tabs switch between them */
+function tlTabs(e0){const eras=[1,2,3,4,5,6].filter(e=>(s.tr[e]||[]).length>=5);if(!eras.length)return'';const e=eras.includes(e0)?e0:eras[eras.length-1];
+  return`<div class="tlt"><span>${L.finC[0]}</span>${eras.map(x=>`<button data-tl="${x}" class="${x===e?'on':''}" title="${L.era[x][1]}">${x}</button>`).join('')}</div><div id="tlBox">${timeline(e)}</div>`}
 /* ================= review, shop, next ================= */
 function sampleIdx(n,k,seed){const idx=[...Array(n).keys()];let x=seed;const r=()=>(x=(x*9301+49297)%233280)/233280;for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx.slice(0,k)}
 function openModal(){
@@ -1163,7 +1167,7 @@ function openModal(){
   }else if(s.phase==='bankrupt'){
     h=`<p class="kick">${tpl(L.bkK,{y:Math.floor(year())})}</p><h2>${L.bkH}</h2><p>${tpl(L.bkP,{a:L.agents[s.agent][0],n:fmt(s.caught6||0)})}</p>
       <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div class="r"><b>${money(s.hours)}</b><span>${L.bkCash}</span></div></div>
-      ${shareBlock(tpl(L.shareBk,{y:Math.floor(year())}))}
+      ${tlTabs(6)}${shareBlock(tpl(L.shareBk,{y:Math.floor(year())}))}
       <div class="row">${snap6?`<button class="btn" data-act="retry6">${L.bkRetry}</button>`:''}<button class="btn ghost" data-act="again">${L.again}</button></div>`;
   }else if(s.phase==='finale'){
     const why=['some','some','no','no','q','art'];let rows='';
@@ -1172,7 +1176,7 @@ function openModal(){
     h=`<p class="kick">${L.finK}</p><h2>${L.finH}</h2><p>${L.finP}</p>${s.autoN?`<p>${tpl(L.finAuto,{n:fmt(s.autoN)})}</p>`:''}${s.fin6&&s.fin6.n?`<p class="have">${tpl(L.fin6,{n:fmt(s.fin6.n),f:money(s.fin6.f)})}</p>`:''}
       <table class="fin"><thead><tr><th>${L.finC[0]}</th><th>${L.finC[1]}</th><th>${L.finC[2]}</th><th>${L.finC[3]}</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div><b>${money(s.earned-s.fines)}</b><span>${L.sc[2]}</span></div></div>
-      <p class="brand">${L.brand}</p><p class="small">vatmiraal.be · ${L.note}</p>
+      ${tlTabs(6)}<p class="brand">${L.brand}</p><p class="small">vatmiraal.be · ${L.note}</p>
       ${shareBlock(tpl(L.shareFin,{e:money(s.earned),f:money(s.fines)}))}
       <div class="row"><button class="btn" data-act="more">${L.more}</button><button class="btn ghost" data-act="again">${L.again}</button></div>`;
   }else if(s.phase==='shop'&&s.era===4){
@@ -1205,6 +1209,7 @@ function openModal(){
   sh.querySelectorAll('[data-agent]').forEach(b=>b.onclick=()=>pickAgent(b.dataset.agent));
   sh.querySelectorAll('[data-heim]').forEach(b=>b.onclick=()=>b.dataset.heim==='1'?pickHeim():pickNoHeim());
   sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act,b));
+  sh.querySelectorAll('[data-tl]').forEach(b=>b.onclick=()=>{$('tlBox').innerHTML=timeline(+b.dataset.tl);sh.querySelectorAll('[data-tl]').forEach(x=>x.classList.toggle('on',x===b))});
   const f=sh.querySelector('button:not([disabled])');if(f)setTimeout(()=>f.focus(),50);
 }
 function doReview(i){
