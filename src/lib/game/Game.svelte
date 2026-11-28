@@ -59,7 +59,7 @@
 	afterNavigate(() => game?.setLang(page.data.lang));
 </script>
 
-<div class="vg" bind:this={root}>
+<div class="vg" class:noted={view.banner.pause} bind:this={root}>
 	<GameBar {view} api={game} />
 	<main class="wrap">
 		<div class="stage">

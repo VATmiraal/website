@@ -203,6 +203,12 @@ export interface IGameView {
 		btn: '' | 'fix' | 'swap';
 		btnLabel: string;
 		btnDisabled: boolean;
+		/** a dated law change: the game pauses and shows it as a dialog */
+		pause: boolean;
+		/** a short lock after the dialog opens, so a tap or key meant for the game doesn't close it */
+		ready: boolean;
+		okLabel: string;
+		laterLabel: string;
 	};
 	hint: { show: boolean; text: string };
 	floats: IFloat[];
@@ -291,6 +297,8 @@ export interface IGameApi {
 	judge: (ok: boolean) => void;
 	judgeEvent: (ok: boolean) => void;
 	bannerAction: () => void;
+	/** closes the pausing dialog and resumes the game */
+	noteOk: () => void;
 	review: (lunch: number) => void;
 	pick: (kind: 'sheet' | 'pkg' | 'erp' | 'agent' | 'heim', id: string) => void;
 	act: (a: 'next' | 'more' | 'again' | 'retry6') => void;
@@ -334,7 +342,18 @@ export function createView(): IGameView {
 		sceneLabel: '',
 		intro: { show: false, k: '', h: '', p: '', start: '', jump: '', titles: [] },
 		eraOv: { show: false, k: '', h: '', p: '' },
-		banner: { show: false, warn: false, html: '', btn: '', btnLabel: '', btnDisabled: false },
+		banner: {
+			show: false,
+			warn: false,
+			html: '',
+			btn: '',
+			btnLabel: '',
+			btnDisabled: false,
+			pause: false,
+			ready: false,
+			okLabel: '',
+			laterLabel: ''
+		},
 		hint: { show: false, text: '' },
 		floats: [],
 		acts: { two: false, evon: false },
