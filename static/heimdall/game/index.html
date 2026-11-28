@@ -42,6 +42,8 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
 #scene{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated;border-radius:10px;background:#eeece6;cursor:pointer;touch-action:manipulation;box-shadow:var(--shadow)}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,5vw,64px);border-radius:10px;background:rgba(15,15,15,.8);color:#f8f8f6;opacity:0;pointer-events:none;transition:opacity .5s var(--ease)}
 .ov.show{opacity:1;pointer-events:auto}
+/* the intro may be taller than the scene: it grows downward instead of being cut off */
+#ovIntro{bottom:auto;min-height:100%;z-index:5}
 .ov .k{font-size:13px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:rgba(248,248,246,.55);margin:0 0 12px}
 .ov h2{font-size:clamp(28px,4.4vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:0 0 12px;text-wrap:balance}
 .ov p{font-size:clamp(15px,1.6vw,20px);color:rgba(248,248,246,.8);margin:0 0 22px;max-width:40em}
