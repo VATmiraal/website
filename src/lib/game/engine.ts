@@ -1,8 +1,24 @@
+import type {
+	IGameApi,
+	IGameView,
+	IUpView,
+	IModal,
+	ITimeline,
+	ICodeButton,
+	IRuleRow,
+	INote,
+	Tone
+} from './view.svelte';
+
 /*
- * "Van typmachine tot Heimdall": the game engine. Ported from the single-file game.
- * createGame(root, { lang, test }) runs the game inside root (the markup of Game.svelte)
- * and returns { setLang, destroy }. Everything global it touches (window listeners,
- * the animation loop, timers, audio, body overflow, window.G) is undone by destroy().
+ * "Van typmachine tot Heimdall": the game engine.
+ *
+ * createGame(root, { lang, test, view }) runs the game: the simulation, the pixel scene on
+ * the canvas, sound and keyboard input. It owns the game state; the Svelte components own
+ * the interface. Once per frame (ui) and whenever the language or era changes (text), the
+ * engine writes what the panels show into `view` (see view.svelte.ts); the components call
+ * back through the returned IGameApi. Everything global it touches (window listeners, the
+ * animation loop, timers, audio, body overflow, window.G) is undone by destroy().
  */
 type Lang = 'nl' | 'en' | 'fr';
 type ITodo = [number, number];
@@ -161,9 +177,12 @@ type Loose<T> = T extends string
 interface IGameOptions {
 	lang?: string;
 	test?: boolean;
+	/** what the Svelte panels show; written once per frame */
+	view: IGameView;
 }
 
-export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
+export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
+	const V = OPTS.view;
 	const ac = new AbortController();
 	let dead = false,
 		raf = 0;
@@ -2700,18 +2719,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	/* key hints only where there is a keyboard */
 	const HASKEYS = matchMedia('(hover: hover) and (pointer: fine)').matches;
 	/* desktop and laptop: each button shows its key as a small keycap */
-	function setK(el: HTMLElement, txt: string, k: string) {
-		const sig = txt + '|' + (HASKEYS ? k : '');
-		if (el.dataset.k === sig) return;
-		el.dataset.k = sig;
-		el.textContent = txt;
-		if (HASKEYS && k) {
-			const b = document.createElement('kbd');
-			b.className = 'kc';
-			b.textContent = k;
-			el.appendChild(b);
-		}
-	}
+
 	if (HASKEYS) ROOT.classList.add('haskeys');
 	function judgeEv(saysOk: boolean) {
 		const e = s.ev;
@@ -3204,207 +3212,166 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	function text() {
 		L = S[s.lang];
 		const ERL = s.era === 6 && !s.heim ? L.era6b : L.era[s.era];
-		$('tTitle').textContent = L.title;
-		$('tEra').textContent = ERL[0] + ' · ' + ERL[1];
-		$('iK').textContent = L.iK;
-		$('iH').textContent = L.iH;
-		$('iP').textContent = L.iP;
-		$('bStart').textContent = L.start;
-		$('jumpL').textContent = L.jump;
-		$('ovIntro')
-			.querySelectorAll<HTMLButtonElement>('[data-jump]')
-			.forEach((b) => (b.title = L.era[b.dataset.jump!][1]));
-		const er = ERL;
-		$('eK').textContent = er[0];
-		$('eH').textContent = er[1];
-		$('eP').textContent = er[2];
-		$('lGoal').textContent = L.goal;
-		$('lHours').textContent = L.hours;
-		$('lCli').textContent = L.cli;
-		$('lTray').textContent = L.tray;
-		$('lRate').textContent = L.rate;
-		$('lFines').textContent = L.fines;
-		$('lTap').textContent = L.tap[s.era];
-		$('lFill').textContent = L.fill;
-		$('lUps').textContent = L.ups;
-		$('lNote').textContent = L.note;
-		$('bReset').textContent = L.reset;
-		$('scene').setAttribute('aria-label', L.scene);
-		{
-			const ic = (b: HTMLElement, on: boolean, lab: string, svg: string) => {
-				b.innerHTML = svg;
-				b.classList.toggle('off', !on);
-				b.setAttribute('aria-pressed', String(on));
-				b.setAttribute('aria-label', lab);
-				b.title = lab;
-			};
-			const SP =
-					'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/>',
-				NO = '<path d="m3 3 18 18"/>';
-			ic(
-				$('bSnd'),
-				s.snd,
-				s.snd ? L.sndOn : L.sndOff,
-				SP +
-					(s.snd ? '<path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>' : NO) +
-					'</svg>'
-			);
-			ic(
-				$('bMus'),
-				s.mus,
-				s.mus ? L.musOn : L.musOff,
-				'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' +
-					(s.mus ? '' : NO) +
-					'</svg>'
-			);
-		}
-		$('bShare').setAttribute('aria-label', L.shareNat);
-		$('bShare').title = L.shareNat;
-		$('fill').hidden = s.era < 2 || s.era >= 4;
-		$('tap').hidden = s.era >= 3;
-		$('codes').hidden = s.era < 3 || s.era >= 5;
-		$('chk').hidden = !(s.era === 5 || (s.era === 6 && !s.heim));
-		$('todoW').hidden = !(s.era === 6 && s.heim);
-		setK($('bForce'), L.bForce, '2');
-		$('lChk').textContent = L.chkK;
-		setK($('bOk'), L.bOk, '1');
-		setK($('bBad'), L.bBad, '2');
-		$('rules').hidden = s.era !== 4;
-		$('lRules').textContent = L.rulesK;
-		setK($('cR'), L.code.rc, '4');
+		V.title = L.title;
+		V.era = ERL[0] + ' · ' + ERL[1];
+		V.keys = HASKEYS;
+		V.sceneLabel = L.scene;
+		V.intro.k = L.iK;
+		V.intro.h = L.iH;
+		V.intro.p = L.iP;
+		V.intro.start = L.start;
+		V.intro.jump = L.jump;
+		V.intro.titles = [2, 3, 4, 5, 6].map((n) => L.era[n][1]);
+		V.eraOv.k = ERL[0];
+		V.eraOv.h = ERL[1];
+		V.eraOv.p = ERL[2];
+		V.goalLabel = L.goal;
+		V.hoursLabel = L.hours;
+		V.clientsLabel = L.cli;
+		V.trayLabel = L.tray;
+		V.rateLabel = L.rate;
+		V.finesLabel = L.fines;
+		V.tap.label = L.tap[s.era];
+		V.shopLabel = L.ups;
+		V.pausedLabel = L.paused;
+		V.boughtLabel = L.bought;
+		V.foot.note = L.note;
+		V.foot.reset = sure ? L.sure : L.reset;
+		V.mus = s.mus;
+		V.snd = s.snd;
+		V.musLabel = s.mus ? L.musOn : L.musOff;
+		V.sndLabel = s.snd ? L.sndOn : L.sndOff;
+		V.shareLabel = L.shareNat;
+		V.share = {
+			title: L.title,
+			heading: L.shareH,
+			native: L.shareNat,
+			copy: L.shareCopy,
+			mail: L.shareMail,
+			game: L.shareGame,
+			url: shareBase()
+		};
+		V.fill.shown = s.era >= 2 && s.era < 4;
+		V.fill.label = s.era === 3 ? L.imp : L.fill;
+		V.tap.shown = s.era < 3;
+		V.codes.shown = s.era >= 3 && s.era < 5;
+		V.chk.shown = s.era === 5 || (s.era === 6 && !s.heim);
+		V.chk.kick = L.chkK;
+		V.chk.ok = L.bOk;
+		V.chk.bad = L.bBad;
+		V.todo.shown = s.era === 6 && s.heim;
+		V.todo.force = L.bForce;
+		V.rules.shown = s.era === 4;
+		V.rules.kick = L.rulesK;
+		V.acts.two = s.era === 2;
 		renderRules();
-		$('acts').classList.toggle('two', s.era === 2);
-		$('lFill').textContent = s.era === 3 ? L.imp : L.fill;
-		$('lInv').textContent = L.invK;
-		setK($('cN'), L.code.n, '1');
-		setK($('cV'), L.code.v, '2');
-		setK($('cE'), L.codeB4.eu, '3');
-		renderUps();
+		upsKey = '';
 		if (s.phase !== 'play') openModal();
 		if (banKey) banner(banKey, banArg, true);
-		ui(true);
+		ui();
 	}
-	let upsSig = '';
 	function visibleUps() {
 		return E().ups.filter((u: IUp) => !u.need || u.need(s));
 	}
 	const infl = () => 1; // prices rise only within a branch (the n-th clerk), never because you bought something else
 	const costOf = (u: IUp, n: number) => Math.round(u.cost(n) * infl());
-	/* the list is keyed: cards are added and removed one by one, never rebuilt, so nothing jumps and the sideways scroll stays put */
-	const upsSigNow = () =>
-		s.era +
-		s.lang +
-		':' +
-		visibleUps()
-			.map((u: IUp) => u.id + (s.up[u.id] >= u.max ? '!' : ''))
-			.join(',');
-	let upsBase = '';
-	function renderUps() {
-		upsSig = upsSigNow();
-		const wrap = $('ups'),
-			own = $('owned'),
-			vis = visibleUps();
-		const base = s.era + s.lang,
-			fresh = upsBase === base;
-		if (!fresh) {
-			[...wrap.children].forEach((c) => {
-				if (c !== own) c.remove();
+	/* The upgrade cards for the panel. Cards that show up during an era (not at its start) flash once. */
+	let upsKey = '';
+	const upsSeen = new Set<string>();
+	function syncUps() {
+		const vis = visibleUps(),
+			key = s.era + s.lang;
+		const freshAllowed = upsKey === key;
+		if (!freshAllowed) {
+			upsSeen.clear();
+			upsKey = key;
+		}
+		const next: IUpView[] = vis
+			.filter((u: IUp) => s.up[u.id] < u.max)
+			.map((u: IUp) => {
+				const n = s.up[u.id],
+					label = L.U[u.lab || u.id];
+				const fresh = freshAllowed && !upsSeen.has(u.id);
+				upsSeen.add(u.id);
+				return {
+					id: u.id,
+					name: label[0],
+					desc: label[1],
+					cost: money(costOf(u, n)),
+					fx: fxText(u.id),
+					count: u.max > 1 && n ? L.owned + n : '',
+					disabled: s.hours < costOf(u, n),
+					isNew: ['spec', 'eumod', 'y2k', 'maint'].includes(u.id) && !n && !u.lab,
+					fresh: fresh || !!V.ups.find((o) => o.id === u.id && o.fresh)
+				};
 			});
-			upsBase = base;
-		}
-		const want = vis.filter((u: IUp) => s.up[u.id] < u.max),
-			got = vis.filter((u: IUp) => s.up[u.id] >= u.max);
-		const keep = new Set(want.map((u: IUp) => 'u_' + u.id).concat('owned'));
-		[...wrap.children].forEach((c) => {
-			if (!keep.has(c.id)) c.remove();
-		});
-		let prev: HTMLElement | null = null;
-		for (const u of want) {
-			let b = $('u_' + u.id);
-			if (!b) {
-				b = document.createElement('button');
-				b.className = 'up' + (fresh ? ' fresh' : '');
-				b.id = 'u_' + u.id;
-				b.innerHTML = `<span class="n">${L.U[u.lab || u.id][0]}<em></em></span><span class="c"></span><span class="d">${L.U[u.lab || u.id][1]}</span><span class="fx"><i></i></span>`;
-				b.onclick = () => buy(u);
-			}
-			const ref: ChildNode | null = prev ? prev.nextSibling : wrap.firstChild;
-			if (b !== ref) wrap.insertBefore(b, ref);
-			prev = b;
-		}
-		if (wrap.lastChild !== own) wrap.appendChild(own);
-		own.hidden = !got.length;
-		own.innerHTML = got.length
-			? `<span class="ok">${L.bought}</span>` +
-				got
-					.map(
-						(u: IUp) =>
-							`<span class="chip">${L.U[u.lab || u.id][0]}${u.max > 1 ? ' ' + L.owned + s.up[u.id] : ''}</span>`
-					)
-					.join('')
-			: '';
+		// same cards in the same order: update fields in place, so Svelte only touches what changed
+		if (next.length === V.ups.length && next.every((u, i) => u.id === V.ups[i].id)) {
+			next.forEach((u, i) => {
+				const o = V.ups[i];
+				for (const k of Object.keys(u) as (keyof IUpView)[])
+					if (o[k] !== u[k]) (o as unknown as Record<string, unknown>)[k] = u[k];
+			});
+		} else V.ups = next;
+		const owned = vis
+			.filter((u: IUp) => s.up[u.id] >= u.max)
+			.map((u: IUp) => ({
+				id: u.id,
+				label: L.U[u.lab || u.id][0] + (u.max > 1 ? ' ' + L.owned + s.up[u.id] : '')
+			}));
+		if (owned.map((o) => o.label).join('|') !== V.owned.map((o) => o.label).join('|'))
+			V.owned = owned;
 	}
-	const setT = (el: Element | null, v: string) => {
-		if (!el) return;
-		if (el.textContent !== v) el.textContent = v;
-	};
-	let keyDots = -1;
-	function ui(force?: boolean) {
+
+	const tone = (ok: boolean, bad: boolean): Tone => (ok ? 'ok' : bad ? 'bad' : '');
+	/** Replace a small list or object in the view only when its content changed. */
+	function setJ<T extends object, K extends keyof T>(o: T, k: K, v: T[K]) {
+		if (JSON.stringify(o[k]) !== JSON.stringify(v)) o[k] = v;
+	}
+	function ui() {
 		const k = keysPer();
-		$('vDone').textContent = fmt(s.done) + ' ' + L.inv;
-		$('vGoal').textContent =
+		V.done = fmt(s.done) + ' ' + L.inv;
+		V.goal =
 			s.phase === 'free'
 				? ''
 				: tpl(s.era === 6 ? L.left6 : L.left, { t: mmss(left()), y: E().y0 + E().yrs - 1 });
-		$('mGoal').style.width = Math.min(100, (s.te / E().dur) * 100) + '%';
-		{
-			const v = money(s.hours),
-				el = $('vHours');
-			el.textContent = v;
-			el.classList.toggle('l1', v.length > 9 && v.length <= 12);
-			el.classList.toggle('l2', v.length > 12);
-		}
-		$('vCli').textContent = fmt(clients());
-		$('vTray').textContent = fmt(Math.max(0, s.tray - (fill.on ? fill.rows : 0)));
-		$('vRate').textContent = fmt(rateNow());
-		$('vFines').textContent = money(s.fines);
-		if (force || keyDots !== k) {
-			$('keys').innerHTML = '<i></i>'.repeat(k);
-			keyDots = k;
-		}
-		[...$('keys').children].forEach((d, i) => d.classList.toggle('on', i < s.keys));
+		V.meter = Math.min(100, (s.te / E().dur) * 100);
+		V.hours = money(s.hours);
+		V.clients = fmt(clients());
+		V.tray = fmt(Math.max(0, s.tray - (fill.on ? fill.rows : 0)));
+		V.rate = fmt(rateNow());
+		V.fines = money(s.fines);
+		V.tap.dots = k;
+		V.tap.on = s.keys;
 		const blocked = s.swapping > 0 || (s.era === 2 && floppyFull());
-		$('tap').disabled = (s.tray < 1 && s.keys === 0) || blocked || fill.on;
+		V.tap.disabled = (s.tray < 1 && s.keys === 0) || blocked || fill.on;
 		if (s.era === 6 && s.heim) {
 			const t = s.todo[0];
 			if (t !== tdTop) {
 				tdTop = t;
 				tdTopT = s.te;
 			}
-			$('lTd').textContent = tpl(L.tdK, { n: fmt(s.todo.length) });
-			$('tdSup').textContent = t
-				? L.cases[t[0]][0]
-				: s.up.crit && s.up.mail && s.up.app
-					? L.tdAuto
-					: L.tdNone;
+			V.todo.kick = tpl(L.tdK, { n: fmt(s.todo.length) });
+			V.todo.sup = t ? L.cases[t[0]][0] : s.up.crit && s.up.mail && s.up.app ? L.tdAuto : L.tdNone;
 			const ty = t ? CASES[t[0]] : null;
-			$('tdV').className = 'verd ' + (ty === 'q' ? 'q' : ty === 'e' ? 'e' : 'x');
-			$('tdV').hidden = !t;
-			$('tdV').textContent = ty === 'q' ? L.vQ : ty === 'e' ? L.vE : L.vX;
-			$('tdWhy').textContent = t ? L.cases[t[0]][1] : '';
-			setK($('bHandle'), t ? L.cases[t[0]][2] : L.bHandle, '1');
-			$('bHandle').disabled = $('bForce').disabled = !t || s.phase !== 'play';
+			V.todo.verdictCls = ty === 'q' ? 'q' : ty === 'e' ? 'e' : 'x';
+			V.todo.verdict = !t ? '' : ty === 'q' ? L.vQ : ty === 'e' ? L.vE : L.vX;
+			V.todo.why = t ? L.cases[t[0]][1] : '';
+			V.todo.handle = t ? L.cases[t[0]][2] : L.bHandle;
+			V.todo.disabled = !t || s.phase !== 'play';
 			const lp =
 				lastPick && lastPick.res && performance.now() - lastPick.t < 1600 ? lastPick : null;
-			$('tdBox').classList.toggle('ok', !!lp && lp.res === 'handled');
-			$('tdBox').classList.toggle('bad', !!lp && (lp.res === 'forced' || lp.res === 'caught'));
-			$('tdRes').textContent = lp
+			V.todo.tone = tone(
+				!!lp && lp.res === 'handled',
+				!!lp && (lp.res === 'forced' || lp.res === 'caught')
+			);
+			V.todo.res = lp
 				? tpl(L.res6[lp.res!], {
 						s: L.cases[Number(lp.c)][0].split(' · ')[0],
 						f: money(AUDIT(6, 'veteran').fine)
 					})
 				: '';
-			$('tdN').textContent = tpl(L.tdN, {
+			V.todo.note = tpl(L.tdN, {
 				ok: fmt(s.hc.ok),
 				x: fmt(s.hc.x),
 				q: fmt(s.hc.q),
@@ -3415,169 +3382,126 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 			const agentEra = s.era === 5 || (s.era === 6 && !s.heim);
 			const le = lastEv && performance.now() - lastEv.t < 2200 ? lastEv : null;
 			const e = s.ev;
-			$('evW').hidden = !(agentEra && (e || le));
-			$('acts').classList.toggle('evon', agentEra && !!(e || le));
+			V.ev.shown = agentEra && !!(e || le);
+			V.acts.evon = V.ev.shown;
 			if (agentEra && (e || le)) {
-				$('lEv').textContent = L.evK;
 				const k = e ? e.k : le!.k;
-				$('evTxt').textContent = L.ev[k][0];
-				$('evAg').innerHTML = e
+				V.ev.kick = L.evK;
+				V.ev.text = L.ev[k][0];
+				V.ev.agent = e
 					? tpl(L.evAg, { a: L.agents[s.agent!][0], x: '<b>' + L.ev[k][1] + '</b>' })
 					: '';
-				$('evRes').textContent =
+				V.ev.res =
 					le && !e
 						? tpl(L.evRes[le.res], { c: L.ev[le.k][2] })
 						: e
 							? tpl(L.evLeft, { t: Math.max(0, Math.ceil(14 - (s.te - e.t))) })
 							: '';
-				$('evBox').classList.toggle('ok', !!le && !e && le.res === 'catch');
-				$('evBox').classList.toggle('bad', !!le && !e && le.res !== 'catch');
-				$('bEvOk').disabled = $('bEvBad').disabled = !e;
-				setK($('bEvOk'), L.bOk, '3');
-				setK($('bEvBad'), L.bBad, '4');
+				V.ev.tone = tone(!!le && !e && le.res === 'catch', !!le && !e && le.res !== 'catch');
+				V.ev.disabled = !e;
+				V.ev.ok = L.bOk;
+				V.ev.bad = L.bBad;
 			}
 		}
 		if (s.era === 5 || (s.era === 6 && !s.heim)) {
 			const c = s.card;
-			$('chkSup').textContent = c ? L.sup5[c[1]][c[4] % L.sup5[c[1]].length] : L.chkNone;
-			$('chkAg').innerHTML = c
+			V.chk.sup = c ? L.sup5[c[1]][c[4] % L.sup5[c[1]].length] : L.chkNone;
+			V.chk.agent = c
 				? tpl(L.chkAg, { a: L.agents[s.agent!][0], c: '<b>' + L.code[c[2]] + '</b>' })
 				: '';
-			$('chkWhy').textContent = c
+			V.chk.why = c
 				? tpl((s.up.rag ? L.explRag : L.expl)[c[4] % (s.up.rag ? L.explRag : L.expl).length], {
 						c: L.code[c[2]]
 					})
 				: '';
-			$('bOk').disabled = $('bBad').disabled = !c;
+			V.chk.disabled = !c;
 			const lp =
 				lastPick && lastPick.card && performance.now() - lastPick.t < 1600 ? lastPick : null;
-			$('chkBox').classList.toggle(
-				'ok',
-				!!lp && (lp.res === 'catch' || lp.res === 'catchA' || lp.res === 'ok')
+			V.chk.tone = tone(
+				!!lp && (lp.res === 'catch' || lp.res === 'catchA' || lp.res === 'ok'),
+				!!lp && (lp.res === 'miss' || lp.res === 'syco')
 			);
-			$('chkBox').classList.toggle('bad', !!lp && (lp.res === 'miss' || lp.res === 'syco'));
-			$('chkRes').textContent = lp
+			V.chk.res = lp
 				? tpl(L.res5[lp.res!], {
 						s: L.sup5[lp.card![1]][lp.card![4] % L.sup5[lp.card![1]].length].split(' · ')[0],
 						c: L.code[lp.card![3]],
 						a: L.code[lp.card![2]]
 					})
 				: '';
-			$('chkN').textContent = tpl(L.chkN, { b: fmt(s.done), k: fmt(s.checked) });
+			V.chk.note = tpl(L.chkN, { b: fmt(s.done), k: fmt(s.checked) });
 		}
-		if (s.era === 4) {
-			$('lInv').textContent = L.excK;
-			$('invTxt').textContent =
-				s.exq < 1
-					? L.excEmpty
-					: L.sup4[s.nextCat][s.nextI % L.sup4[s.nextCat].length] +
-						' · ' +
-						tpl(L.excN, { n: fmt(s.exq) });
-			$('cE').hidden = false;
-			$('cR').hidden = !s.svc;
-			for (const [id, k, n] of [
-				['cN', 'n', '1'],
-				['cV', 'v', '2'],
-				['cE', 'eu', '3'],
-				['cR', 'rc', '4']
-			])
-				setK($(id), L.codeB4[k], n);
-			$('codes').querySelector<HTMLElement>('.cbtns')!.style.gridTemplateColumns =
-				`repeat(${s.svc ? 4 : 3},minmax(0,1fr))`;
-			$('codes')
-				.querySelectorAll<HTMLButtonElement>('.cbtns button')
-				.forEach((b) => (b.disabled = s.exq < 1));
+		if (s.era === 3 || s.era === 4) {
 			const lp = lastPick && performance.now() - lastPick.t < 1100 ? lastPick : null;
-			$('invBox').classList.toggle('ok', !!lp && lp.ok);
-			$('invBox').classList.toggle('bad', !!lp && !lp.ok);
-			$('invRes').textContent = lp
+			V.codes.tone = tone(!!lp && !!lp.ok, !!lp && !lp.ok);
+			V.codes.res = lp
 				? lp.ok
 					? tpl(L.pickOk, { s: lp.sup })
 					: tpl(L.pickBad, { s: lp.sup, c: L.code[lp.right!] })
 				: '';
-			$('codes')
-				.querySelectorAll<HTMLButtonElement>('.cbtns button')
-				.forEach((b) => {
-					b.classList.toggle('hitok', !!lp && lp.ok && b.dataset.c === lp.c);
-					b.classList.toggle('hitbad', !!lp && !lp.ok && b.dataset.c === lp.c);
-				});
-		}
-		if (s.era === 3) {
-			$('lInv').textContent = L.invK;
-			$('fill').disabled = (fillCd > 0 && !fill.on) || (s.tray < 1 && !fill.on);
-			$('fill').classList.toggle('on', fill.on);
-			$('vFill').textContent = fill.on
-				? `${fill.rows} ${L.inv}` + (fill.wait ? ' · ' + L.fillWait : '')
-				: `${pkgBatch()} ${L.inv}`;
-			$('fillCd').style.width =
-				(fillCd > 0 ? (1 - fillCd / (PKGS[s.pkg!].cd * (s.up.pent ? 0.7 : 1))) * 100 : 100) + '%';
-			$('invTxt').textContent =
-				s.tray < 1 ? L.trayEmpty : L.sup[s.next][s.nextI % L.sup[s.next].length];
-			$('cE').hidden = !s.eu;
-			$('codes').querySelector<HTMLElement>('.cbtns')!.style.gridTemplateColumns =
-				`repeat(${s.eu ? 3 : 2},minmax(0,1fr))`;
-			$('codes')
-				.querySelectorAll<HTMLButtonElement>('button')
-				.forEach((b) => (b.disabled = s.tray < 1 || fill.on));
-			/* show right away whether the last pick was right, and what it should have been */
-			const lp = lastPick && performance.now() - lastPick.t < 1100 ? lastPick : null;
-			$('invBox').classList.toggle('ok', !!lp && lp.ok);
-			$('invBox').classList.toggle('bad', !!lp && !lp.ok);
-			$('invRes').textContent = lp
-				? lp.ok
-					? tpl(L.pickOk, { s: lp.sup })
-					: tpl(L.pickBad, { s: lp.sup, c: L.code[lp.right!] })
-				: '';
-			$('codes')
-				.querySelectorAll<HTMLButtonElement>('.cbtns button')
-				.forEach((b) => {
-					b.classList.toggle('hitok', !!lp && lp.ok && b.dataset.c === lp.c);
-					b.classList.toggle('hitbad', !!lp && !lp.ok && b.dataset.c === lp.c);
-				});
+			const era4 = s.era === 4;
+			const off = era4 ? s.exq < 1 : s.tray < 1 || fill.on;
+			const buttons: ICodeButton[] = (
+				[
+					['n', '1'],
+					['v', '2'],
+					['eu', '3'],
+					['rc', '4']
+				] as const
+			).map(([c, key]) => ({
+				c,
+				label: era4 || c === 'eu' ? L.codeB4[c] : L.code[c],
+				key,
+				hidden: c === 'rc' ? !(era4 && s.svc) : c === 'eu' ? !(era4 || s.eu) : false,
+				disabled: off,
+				hit: tone(!!lp && !!lp.ok && lp.c === c, !!lp && !lp.ok && lp.c === c)
+			}));
+			setJ(V.codes, 'buttons', buttons);
+			V.codes.cols = era4 ? (s.svc ? 4 : 3) : s.eu ? 3 : 2;
+			if (era4) {
+				V.codes.kick = L.excK;
+				V.codes.text =
+					s.exq < 1
+						? L.excEmpty
+						: L.sup4[s.nextCat][s.nextI % L.sup4[s.nextCat].length] +
+							' · ' +
+							tpl(L.excN, { n: fmt(s.exq) });
+			} else {
+				V.codes.kick = L.invK;
+				V.codes.text = s.tray < 1 ? L.trayEmpty : L.sup[s.next][s.nextI % L.sup[s.next].length];
+				V.fill.disabled = (fillCd > 0 && !fill.on) || (s.tray < 1 && !fill.on);
+				V.fill.on = fill.on;
+				V.fill.sub = fill.on
+					? `${fill.rows} ${L.inv}` + (fill.wait ? ' · ' + L.fillWait : '')
+					: `${pkgBatch()} ${L.inv}`;
+				V.fill.cd =
+					fillCd > 0 ? (1 - fillCd / (PKGS[s.pkg!].cd * (s.up.pent ? 0.7 : 1))) * 100 : 100;
+			}
 		}
 		if (s.era === 2) {
 			const sh = SHEETS[s.sheet!];
-			$('fill').disabled = blocked || (fillCd > 0 && !fill.on) || (s.tray < 1 && !fill.on);
-			$('fill').classList.toggle('on', fill.on);
-			$('vFill').textContent = fill.on
+			V.fill.disabled = blocked || (fillCd > 0 && !fill.on) || (s.tray < 1 && !fill.on);
+			V.fill.on = fill.on;
+			V.fill.sub = fill.on
 				? `${fill.rows} ${L.fillRows}` + (fill.wait ? ' · ' + L.fillWait : '')
 				: s.up.macro
 					? tpl(L.macroIn, { s: Math.ceil(7 - macroT) })
 					: `${sheetRows()} ${L.fillRows}`;
-			$('fillCd').style.width = (fillCd > 0 ? (1 - fillCd / sh.cd) * 100 : 100) + '%';
+			V.fill.cd = fillCd > 0 ? (1 - fillCd / sh.cd) * 100 : 100;
 		}
-		if (upsSigNow() !== upsSig) renderUps();
-		for (const u of visibleUps()) {
-			const b = $('u_' + u.id);
-			if (!b) continue;
-			const n = s.up[u.id],
-				d = s.hours < costOf(u, n);
-			if (b.disabled !== d) b.disabled = d;
-			setT(b.querySelector<HTMLElement>('em'), u.max > 1 && n ? L.owned + n : '');
-			const nw = ['spec', 'eumod', 'y2k', 'maint'].includes(u.id) && !n && !u.lab;
-			if (b.classList.contains('new') !== nw) b.classList.toggle('new', nw);
-			setT(b.querySelector<HTMLElement>('.c'), money(costOf(u, n)));
-			setT(b.querySelector<HTMLElement>('.fx i'), fxText(u.id));
-		}
+		syncUps();
 		{
 			const op = visibleUps().filter((u: IUp) => s.up[u.id] < u.max),
 				aff = op.filter((u: IUp) => s.hours >= costOf(u, s.up[u.id])).length,
-				nx = op.length ? Math.min(...op.map((u: IUp) => costOf(u, s.up[u.id]))) : null,
-				bar = $('shopBar');
-			bar.hidden = shopOpen || !(s.started && (s.phase === 'play' || s.phase === 'free'));
-			setT($('shopL'), L.ups);
-			setT(
-				$('shopS'),
-				aff ? tpl(L.shopN, { n: aff }) : nx != null ? tpl(L.shopNx, { p: money(nx) }) : ''
-			);
-			if (bar.classList.contains('can') !== aff > 0) bar.classList.toggle('can', aff > 0);
-			if (aff > barCan) {
-				bar.classList.remove('pop');
-				void bar.offsetWidth;
-				bar.classList.add('pop');
-			}
+				nx = op.length ? Math.min(...op.map((u: IUp) => costOf(u, s.up[u.id]))) : null;
+			V.shopShown = !shopOpen && s.started && (s.phase === 'play' || s.phase === 'free');
+			V.shopSub = aff
+				? tpl(L.shopN, { n: aff })
+				: nx != null
+					? tpl(L.shopNx, { p: money(nx) })
+					: '';
+			V.shopCan = aff > 0;
+			if (aff > barCan) V.shopPop++;
 			barCan = aff;
-			setT($('lPause'), L.paused);
 		}
 	}
 
@@ -4346,21 +4270,22 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 								: $('tap');
 		const b = anchor.getBoundingClientRect(),
 			p = ROOT.getBoundingClientRect();
-		const d = document.createElement('div');
-		d.className = 'float';
-		d.textContent =
-			kind === 'cli' || kind === 'macro'
-				? String(t)
-				: kind === 'rule' || kind === 'fine'
-					? '−' + money(-t)
-					: '+' + money(Number(t));
-		if (kind === 'fine') d.classList.add('neg');
-		d.style.left =
-			(kind === 'cli' ? b.left : kind === 'macro' ? b.left + 8 : b.right - 70) - p.left + 'px';
-		d.style.top = b.top - p.top - 6 + 'px';
-		ROOT.appendChild(d);
-		setTimeout(() => d.remove(), 1000);
+		const id = ++floatId;
+		V.floats.push({
+			id,
+			text:
+				kind === 'cli' || kind === 'macro'
+					? String(t)
+					: kind === 'rule' || kind === 'fine'
+						? '−' + money(-t)
+						: '+' + money(Number(t)),
+			neg: kind === 'fine',
+			x: (kind === 'cli' ? b.left : kind === 'macro' ? b.left + 8 : b.right - 70) - p.left,
+			y: b.top - p.top - 6
+		});
+		setTimeout(() => (V.floats = V.floats.filter((f) => f.id !== id)), 1000);
 	}
+	let floatId = 0;
 
 	/* ================= banners and events ================= */
 	let banKey: string | null = null,
@@ -4369,10 +4294,8 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	function banner(key: string, arg: Record<string, unknown> = {}, keep?: boolean) {
 		banKey = key;
 		banArg = arg;
-		const b = $('ban');
-		b.classList.add('show');
-		b.classList.toggle(
-			'warn',
+		V.banner.show = true;
+		V.banner.warn = (
 			[
 				'rateEv',
 				'floppy',
@@ -4392,26 +4315,18 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 				'e06Spec',
 				'mig',
 				'migSpec'
-			].includes(key)
-		);
-		$('banT').innerHTML = tpl(L[key] as string, arg);
-		const btn = $('banB');
-		if (key === 'rateEv') {
-			btn.hidden = false;
-			btn.textContent = tpl(L.fix, { c: money(FIXC) });
-			btn.disabled = s.hours < FIXC;
-			btn.onclick = fixRate;
-		} else if (key === 'floppy') {
-			btn.hidden = false;
-			btn.textContent = L.swap;
-			btn.disabled = false;
-			btn.onclick = swapFloppy;
-		} else btn.hidden = true;
+			] as string[]
+		).includes(key);
+		V.banner.html = tpl(L[key] as string, arg);
+		V.banner.btn = key === 'rateEv' ? 'fix' : key === 'floppy' ? 'swap' : '';
+		V.banner.btnLabel =
+			key === 'rateEv' ? tpl(L.fix, { c: money(FIXC) }) : key === 'floppy' ? L.swap : '';
+		V.banner.btnDisabled = key === 'rateEv' && s.hours < FIXC;
 		if (!keep) banT = performance.now();
 	}
 	function banClose() {
 		banKey = null;
-		$('ban').classList.remove('show');
+		V.banner.show = false;
 	}
 	function fixRate() {
 		if (s.hours < FIXC) return;
@@ -4519,17 +4434,17 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		if (banKey && banKey !== 'rateEv' && banKey !== 'floppy' && performance.now() - banT > 6000)
 			banClose();
 		if (banKey === 'rateEv') {
-			$('banB').disabled = s.hours < FIXC;
+			V.banner.btnDisabled = s.hours < FIXC;
 			if (!s.stale) banClose();
 		}
 	}
 	let specFix = 0;
 
 	/* ================= end-of-era timeline: revenue per minute and when each upgrade was bought ================= */
-	function timeline(era: number) {
+	function timeline(era: number): ITimeline | null {
 		const tr = s.tr[era] || [],
 			bl = s.bl[era] || [];
-		if (tr.length < 5) return '';
+		if (tr.length < 5) return null;
 		const W = innerWidth < 600 ? 380 : 640,
 			H = innerWidth < 600 ? 190 : 214,
 			pl = 8,
@@ -4542,170 +4457,342 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 			const dt = p[0] - tr[j][0];
 			return [p[0], dt > 0 ? ((p[1] - tr[j][1]) / dt) * 60 * EUR : 0];
 		});
-		const max = Math.max(1, ...pts.map((p: [number, number]) => p[1])) * 1.08;
+		const max = Math.max(1, ...pts.map((p) => p[1])) * 1.08;
 		const X = (t: number) => pl + (W - pl - pr) * Math.min(1, t / dur),
 			Y = (v: number) => pt + (H - pt - pb) * (1 - v / max);
 		const line = pts
-			.map(
-				(p: [number, number], i: number) =>
-					(i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)
-			)
+			.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1))
 			.join('');
-		const area =
-			line +
-			`L${X(pts[pts.length - 1][0]).toFixed(1)} ${H - pb}L${X(pts[0][0]).toFixed(1)} ${H - pb}Z`;
-		const ticks = [0, 30, 60, 90]
-			.filter((x) => x <= dur)
-			.map(
-				(x) =>
-					`<text x="${X(x)}" y="${H - 6}" font-size="11" fill="rgba(15,15,15,.45)" text-anchor="${x === 0 ? 'start' : x === dur ? 'end' : 'middle'}">${mmss(x)}</text>`
-			)
-			.join('');
-		const marks = bl
-			.map(
-				([t], i: number) =>
-					`<line x1="${X(t)}" x2="${X(t)}" y1="${pt - 4}" y2="${H - pb}" stroke="#97681c" stroke-width="1" stroke-dasharray="2 3"/><circle cx="${X(t)}" cy="${pt - 12}" r="8" fill="#97681c"/><text x="${X(t)}" y="${pt - 8.5}" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">${i + 1}</text>`
-			)
-			.join('');
-		const lab = `<text x="${pl}" y="12" font-size="11" fill="rgba(15,15,15,.45)">${money(max / 1.08 / EUR)} ${L.tlY}</text>`;
-		const legend = bl
-			.map(([t, id], i: number) => `<span><b>${i + 1} · ${mmss(t)}</b>${L.U[id][0]}</span>`)
-			.join('');
-		return `<div class="tl"><h3>${L.tlH}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.tlH}"><line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="rgba(15,15,15,.14)"/><path d="${area}" fill="#eef0f7"/><path d="${line}" fill="none" stroke="#2c3e76" stroke-width="2"/>${marks}${ticks}${lab}</svg><div class="lg">${legend}</div></div>`;
+		return {
+			era,
+			eraName: L.era[era][1],
+			title: L.tlH,
+			w: W,
+			h: H,
+			line,
+			area:
+				line +
+				`L${X(pts[pts.length - 1][0]).toFixed(1)} ${H - pb}L${X(pts[0][0]).toFixed(1)} ${H - pb}Z`,
+			base: { x1: pl, x2: W - pr, y: H - pb },
+			ticks: [0, 30, 60, 90]
+				.filter((x) => x <= dur)
+				.map((x) => ({
+					x: X(x),
+					y: H - 6,
+					anchor: x === 0 ? 'start' : x === dur ? 'end' : 'middle',
+					label: mmss(x)
+				})),
+			marks: bl.map(([t], i) => ({
+				x: X(t),
+				y1: pt - 4,
+				y2: H - pb,
+				cy: pt - 12,
+				ty: pt - 8.5,
+				n: i + 1
+			})),
+			label: { x: pl, y: 12, text: money(max / 1.08 / EUR) + ' ' + L.tlY },
+			legend: bl.map(([t, id], i) => ({ n: i + 1, t: mmss(t), name: L.U[id][0] }))
+		};
 	}
-	/* the final score shows the timeline of every era played, era 6 first; tabs switch between them */
-	function tlTabs(e0: number) {
-		const eras = [1, 2, 3, 4, 5, 6].filter((e) => (s.tr[e] || []).length >= 5);
-		if (!eras.length) return '';
-		const e = eras.includes(e0) ? e0 : eras[eras.length - 1];
-		return `<div class="tlt"><span>${L.finC[0]}</span>${eras.map((x) => `<button data-tl="${x}" class="${x === e ? 'on' : ''}" title="${L.era[x][1]}">${x}</button>`).join('')}</div><div id="tlBox">${timeline(e)}</div>`;
+	/** The timelines of every era played, for the tabs on the end screen. */
+	function timelines(): ITimeline[] {
+		return [1, 2, 3, 4, 5, 6].map((e) => timeline(e)).filter((x): x is ITimeline => !!x);
 	}
 	/* ================= review, shop, next ================= */
 
-	function openModal() {
-		const m = $('modal'),
-			sh = $('sheet');
-		let h = '';
+	const note = (html: string, have = false): INote => ({ html, have });
+	const big = (value: string, label: string, red = false) => ({ value, label, red });
+	const pilot = () => ({ href: '/' + s.lang + '/heimdall/pilot', label: L.navPilot });
+	function modalFor(): IModal | null {
 		if (s.phase === 'review' && s.rev!.stage === 'ask') {
-			h = `<p class="kick">${tpl(L.revK, { n: s.era })}</p><h2>${L.revH}</h2><p>${tpl(s.audTy === 'young' ? L.revPy : L.revP, { n: fmt(s.errs[s.era].length), f: money(AUDIT(s.era, s.audTy).fine), b: s.audB || 4 })}</p><p class="who">${tpl(L.who[s.audTy], { b: s.audB || 4 })}</p><p class="have">${L.hours}: <b>${money(s.hours)}</b></p>
-      <div class="choices">${[0, 1, 2].map((i) => `<button class="choice" data-lunch="${i}" ${s.hours < AUDIT(s.era, s.audTy).lunch[i] || (i && AUDIT(s.era, s.audTy).noLunch) ? 'disabled' : ''}><b>${(L['r' + i] as string[])[0]}</b><span>${i && AUDIT(s.era, s.audTy).noLunch ? L.noLunch : tpl(i === 0 && s.audTy === 'young' ? L.rAll : (L['r' + i] as string[])[1], { c: money(AUDIT(s.era, s.audTy).lunch[i]), n: fmt(AUDIT(s.era, s.audTy).sample[i]), b: s.audB || 4 })}</span></button>`).join('')}</div>`;
-		} else if (s.phase === 'review') {
-			const r = s.rev!;
-			h = `<p class="kick">${tpl(L.revK, { n: s.era })}</p><h2>${r.found === 0 ? L.resH0 : r.found === 1 ? L.resH1 : tpl(L.resH, { k: r.found })}</h2>
-      <div class="big"><div><b>${r.n}</b><span>${L.resChecked}</span></div><div class="r"><b>${r.found}</b><span>${L.resFound}</span></div><div class="r"><b>${money((r.fw ?? r.found) * AUDIT(s.era, s.audTy).fine)}</b><span>${L.resFine}</span></div></div>${r.heavy ? `<p class="have">${tpl(L.heavyP, { k: fmt(r.heavy) })}</p>` : ''}
-      ${s.errs[s.era].length - r.n > 0 ? `<p>${tpl(L.resP, { r: fmt(s.errs[s.era].length - r.n) })}</p>` : ''}${s.era === 5 && r.found > 0 ? `<p>${tpl(L.why5, { n: fmt(r.found) })}</p>` : ''}${timeline(s.era)}<div class="row"><button class="btn" data-act="next">${s.era < 6 ? L.toShop : L.more}</button></div>`;
-		} else if (s.phase === 'shop' && s.era === 5) {
-			const price = Math.min(12000, s.hours);
-			h = `<p class="kick">${L.shop6K}</p><h2>${L.shop6H}</h2><p>${tpl(L.shopP, { h: money(s.hours) })}</p>
-      <div class="choices two"><button class="choice" data-heim="1"><b>Heimdall</b><span class="pr">${money(price)}</span><span>${L.heimD}</span>
-        <dl><dt>${L.kRead}</dt><dd>${nf(40 * 60)}/min</dd><dt>${L.kWrong}</dt><dd>0</dd><dt>${L.kWhy}</dt><dd>${L.withArt}</dd></dl></button>
-        <button class="choice" data-heim="0"><b>${tpl(L.keepH, { a: L.agents[s.agent || 'gem'][0] })}</b><span class="pr">${money(0)}</span><span>${L.keepD}</span>
-        <dl><dt>${L.kAuto}</dt><dd>${s.agent ? nf(autoRate5() * 60) : '–'}/min</dd><dt>${L.kConf}</dt><dd>${s.agent ? Math.round((AGENTS[s.agent!].h * 0.9 + 0.04) * 100) + '%' : '–'}</dd><dt>${L.kWhy}</dt><dd>${L.why.q}</dd></dl></button></div>`;
-		} else if (s.phase === 'bankrupt') {
-			h = `<p class="kick">${tpl(L.bkK, { y: Math.floor(year()) })}</p><h2>${L.bkH}</h2><p>${tpl(L.bkP, { a: L.agents[s.agent!][0], n: fmt(s.caught6 || 0) })}</p>
-      <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div class="r"><b>${money(s.hours)}</b><span>${L.bkCash}</span></div></div>
-      ${tlTabs(6)}<a class="pilot" href="/${s.lang}/heimdall/pilot">${L.navPilot}</a>${shareBlock(tpl(L.shareBk, { y: Math.floor(year()) }))}
-      <div class="row">${snap6 ? `<button class="btn" data-act="retry6">${L.bkRetry}</button>` : ''}<button class="btn ghost" data-act="again">${L.again}</button></div>`;
-		} else if (s.phase === 'finale') {
-			const why = ['some', 'some', 'no', 'no', 'q', 'art'];
-			let rows = '';
-			for (let e = 1; e <= 6; e++) {
-				const er = s.errs[e] || '';
-				const played = er.length > 0;
-				const bad = [...er].filter((c) => c !== '0').length - (e === 6 ? 0 : s.foundE[e] || 0);
-				rows += `<tr><td>${L.era[e][0]}<small>${L.era[e][1]}</small></td><td>${played ? fmt(Math.round(er.length / (ERA[e].dur / 60))) : '–'}</td><td class="${played && bad > 0 ? 'bad' : ''}">${played ? fmt(Math.max(0, bad)) : '–'}</td><td class="${why[e - 1] === 'art' ? 'okc' : ''}">${L.why[why[e - 1]]}</td></tr>`;
-			}
-			h = `<p class="kick">${L.finK}</p><h2>${L.finH}</h2><p>${L.finP}</p>${s.autoN ? `<p>${tpl(L.finAuto, { n: fmt(s.autoN) })}</p>` : ''}${s.fin6 && s.fin6.n ? `<p class="have">${tpl(L.fin6, { n: fmt(s.fin6.n), f: money(s.fin6.f) })}</p>` : ''}
-      <table class="fin"><thead><tr><th>${L.finC[0]}</th><th>${L.finC[1]}</th><th>${L.finC[2]}</th><th>${L.finC[3]}</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div><b>${money(s.earned - s.fines)}</b><span>${L.sc[2]}</span></div></div>
-      ${tlTabs(6)}<p class="brand">${L.brand}</p><p class="small">vatmiraal.be · ${L.note}</p><a class="pilot" href="/${s.lang}/heimdall/pilot">${L.navPilot}</a>
-      ${shareBlock(tpl(L.shareFin, { e: money(s.earned), f: money(s.fines) }))}
-      <div class="row"><button class="btn" data-act="more">${L.more}</button><button class="btn ghost" data-act="again">${L.again}</button></div>`;
-		} else if (s.phase === 'shop' && s.era === 4) {
-			h = `<p class="kick">${L.shop5K}</p><h2>${L.shop5H}</h2><p>${tpl(L.shopP, { h: money(s.hours) })}</p>
-      <div class="choices">${Object.entries(AGENTS)
-				.sort((a, b) => a[1].price - b[1].price)
-				.map(([id, o]) => {
-					const price = id === 'gem' ? Math.min(o.price, s.hours) : o.price;
-					return `<button class="choice" data-agent="${id}" ${s.hours < price ? 'disabled' : ''}><b>${L.agents[id][0]}</b><span class="pr">${money(price)}</span><span>${L.agents[id][1]}</span>
-        <dl><dt>${L.kAuto}</dt><dd>${nf(o.auto * 60)}/min</dd><dt>${L.kConf}</dt><dd>${Math.round((o.h * 0.9 + 0.04) * 100)}%</dd><dt>${L.kSure}</dt><dd>99%</dd></dl></button>`;
-				})
-				.join('')}</div>`;
-		} else if (s.phase === 'shop' && s.era === 3) {
-			h = `<p class="kick">${L.shop4K}</p><h2>${L.shop4H}</h2><p>${tpl(L.shopP, { h: money(s.hours) })}</p>
-      <div class="choices">${Object.entries(ERPS)
-				.sort((a, b) => a[1].price - b[1].price)
-				.map(([id, o]) => {
-					const price = id === 'oddoo' ? Math.min(o.price, s.hours) : o.price;
-					return `<button class="choice" data-erp="${id}" ${s.hours < price ? 'disabled' : ''}><b>${L.erps[id][0]}</b><span class="pr">${money(price)}</span><span>${L.erps[id][1]}</span>
-        <dl><dt>${L.kAuto}</dt><dd>${nf(o.auto * 60)}/min</dd><dt>${L.kExc}</dt><dd>${Math.round(o.exc * 100)}%</dd><dt>${L.kRule}</dt><dd>${o.ruleCost ? money(o.ruleCost) : L.free}</dd></dl></button>`;
-				})
-				.join('')}</div>`;
-		} else if (s.phase === 'shop' && s.era === 2) {
-			const cheapest = Math.min(...Object.values(PKGS).map((o) => o.price));
-			h = `<p class="kick">${L.shop3K}</p><h2>${L.shop3H}</h2><p>${tpl(L.shopP, { h: money(s.hours) })}</p>
-      <div class="choices">${Object.entries(PKGS)
-				.sort((a, b) => a[1].price - b[1].price)
-				.map(([id, o]) => {
-					const price = o.price === cheapest ? Math.min(o.price, s.hours) : o.price;
-					return `<button class="choice" data-pkg="${id}" ${s.hours < price ? 'disabled' : ''}><b>${L.pkgs[id][0]}</b><span class="pr">${money(price)}</span><span>${L.pkgs[id][1]}</span>
-        <dl><dt>${L.kBatch}</dt><dd>${o.batch}</dd><dt>${L.kCool}</dt><dd>${o.cd} s</dd><dt>${L.kAcc}</dt><dd>${o.err < 0.05 ? L.low : o.err < 0.09 ? L.mid : L.high}</dd></dl></button>`;
-				})
-				.join('')}</div>`;
-		} else if (s.phase === 'shop') {
-			h = `<p class="kick">${L.shopK}</p><h2>${L.shopH}</h2><p>${tpl(L.shopP, { h: money(s.hours) })}</p>
-      <div class="choices">${Object.entries(SHEETS)
-				.sort((a, b) => a[1].price - b[1].price)
-				.map(([id, o]) => {
-					const price = id === 'visi' ? Math.min(o.price, s.hours) : o.price;
-					return `<button class="choice" data-sheet="${id}" ${s.hours < price ? 'disabled' : ''}><b>${L.sheets[id][0]}</b><span class="pr">${money(price)}</span><span>${L.sheets[id][1]}</span>
-        <dl><dt>${L.kKeys}</dt><dd>${o.keys}</dd><dt>${L.kFill}</dt><dd>${o.rows}</dd><dt>${L.kCool}</dt><dd>${o.cd} s</dd><dt>${L.kRisk}</dt><dd>${o.risk < 0.08 ? L.low : o.risk < 0.11 ? L.mid : L.high}</dd></dl></button>`;
-				})
-				.join('')}</div>`;
-		} else if (s.phase === 'soon') {
-			h = `<p class="kick">${tpl(L.soonK, { n: s.era })}</p><h2>${L.soonH}</h2><p>${L.soonP}</p>
-      <div class="big"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div><b>${money(s.earned - s.fines)}</b><span>${L.sc[2]}</span></div></div>
-      <div class="row"><button class="btn" data-act="more">${L.more}</button><button class="btn ghost" data-act="again">${L.again}</button></div>`;
-		} else {
-			m.classList.remove('show');
-			Music.duck(false);
-			return;
+			const A = AUDIT(s.era, s.audTy),
+				b = s.audB || 4;
+			return {
+				kind: 'reviewAsk',
+				kick: tpl(L.revK, { n: s.era }),
+				title: L.revH,
+				p: tpl(s.audTy === 'young' ? L.revPy : L.revP, {
+					n: fmt(s.errs[s.era].length),
+					f: money(A.fine),
+					b
+				}),
+				who: tpl(L.who[s.audTy], { b }),
+				haveLabel: L.hours,
+				have: money(s.hours),
+				choices: [0, 1, 2].map((i) => ({
+					i,
+					name: (L['r' + i] as string[])[0],
+					desc:
+						i && A.noLunch
+							? L.noLunch
+							: tpl(i === 0 && s.audTy === 'young' ? L.rAll : (L['r' + i] as string[])[1], {
+									c: money(A.lunch[i]),
+									n: fmt(A.sample[i]),
+									b
+								}),
+					disabled: s.hours < A.lunch[i] || (!!i && !!A.noLunch)
+				}))
+			};
 		}
-		sh.innerHTML = h;
-		m.classList.add('show');
-		Music.duck(true);
-		sh.querySelectorAll<HTMLButtonElement>('[data-lunch]').forEach(
-			(b) => (b.onclick = () => doReview(+b.dataset.lunch!))
-		);
-		sh.querySelectorAll<HTMLButtonElement>('[data-sheet]').forEach(
-			(b) => (b.onclick = () => pickSheet(b.dataset.sheet!))
-		);
-		sh.querySelectorAll<HTMLButtonElement>('[data-pkg]').forEach(
-			(b) => (b.onclick = () => pickPkg(b.dataset.pkg!))
-		);
-		sh.querySelectorAll<HTMLButtonElement>('[data-erp]').forEach(
-			(b) => (b.onclick = () => pickErp(b.dataset.erp!))
-		);
-		sh.querySelectorAll<HTMLButtonElement>('[data-agent]').forEach(
-			(b) => (b.onclick = () => pickAgent(b.dataset.agent!))
-		);
-		sh.querySelectorAll<HTMLButtonElement>('[data-heim]').forEach(
-			(b) => (b.onclick = () => (b.dataset.heim === '1' ? pickHeim() : pickNoHeim()))
-		);
-		sh.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(
-			(b) => (b.onclick = () => act(b.dataset.act!, b))
-		);
-		sh.querySelectorAll<HTMLButtonElement>('[data-tl]').forEach(
-			(b) =>
-				(b.onclick = () => {
-					$('tlBox').innerHTML = timeline(+b.dataset.tl!);
-					sh.querySelectorAll<HTMLButtonElement>('[data-tl]').forEach((x) =>
-						x.classList.toggle('on', x === b)
-					);
+		if (s.phase === 'review') {
+			const r = s.rev!;
+			const notes: INote[] = [];
+			if (r.heavy) notes.push(note(tpl(L.heavyP, { k: fmt(r.heavy) }), true));
+			if (s.errs[s.era].length - r.n > 0)
+				notes.push(note(tpl(L.resP, { r: fmt(s.errs[s.era].length - r.n) })));
+			if (s.era === 5 && r.found > 0) notes.push(note(tpl(L.why5, { n: fmt(r.found) })));
+			return {
+				kind: 'reviewRes',
+				kick: tpl(L.revK, { n: s.era }),
+				title: r.found === 0 ? L.resH0 : r.found === 1 ? L.resH1 : tpl(L.resH, { k: r.found }),
+				big: [
+					big(String(r.n), L.resChecked),
+					big(String(r.found), L.resFound, true),
+					big(money((r.fw ?? r.found) * AUDIT(s.era, s.audTy).fine), L.resFine, true)
+				],
+				notes,
+				timeline: timeline(s.era),
+				next: s.era < 6 ? L.toShop : L.more
+			};
+		}
+		if (s.phase === 'shop') {
+			const sorted = <T extends { price: number }>(o: Record<string, T>) =>
+				Object.entries(o).sort((a, b) => a[1].price - b[1].price);
+			const head = (k: string, h: string) => ({
+				kick: k,
+				title: h,
+				p: tpl(L.shopP, { h: money(s.hours) })
+			});
+			if (s.era === 5) {
+				const price = Math.min(12000, s.hours);
+				return {
+					kind: 'choice',
+					...head(L.shop6K, L.shop6H),
+					two: true,
+					pick: 'heim',
+					choices: [
+						{
+							id: '1',
+							name: 'Heimdall',
+							price: money(price),
+							desc: L.heimD,
+							disabled: false,
+							specs: [
+								[L.kRead, nf(40 * 60) + '/min'],
+								[L.kWrong, '0'],
+								[L.kWhy, L.withArt]
+							]
+						},
+						{
+							id: '0',
+							name: tpl(L.keepH, { a: L.agents[s.agent || 'gem'][0] }),
+							price: money(0),
+							desc: L.keepD,
+							disabled: false,
+							specs: [
+								[L.kAuto, (s.agent ? nf(autoRate5() * 60) : '–') + '/min'],
+								[
+									L.kConf,
+									s.agent ? Math.round((AGENTS[s.agent!].h * 0.9 + 0.04) * 100) + '%' : '–'
+								],
+								[L.kWhy, L.why.q]
+							]
+						}
+					]
+				};
+			}
+			if (s.era === 4)
+				return {
+					kind: 'choice',
+					...head(L.shop5K, L.shop5H),
+					two: false,
+					pick: 'agent',
+					choices: sorted(AGENTS).map(([id, o]) => {
+						const price = id === 'gem' ? Math.min(o.price, s.hours) : o.price;
+						return {
+							id,
+							name: L.agents[id][0],
+							price: money(price),
+							desc: L.agents[id][1],
+							disabled: s.hours < price,
+							specs: [
+								[L.kAuto, nf(o.auto * 60) + '/min'],
+								[L.kConf, Math.round((o.h * 0.9 + 0.04) * 100) + '%'],
+								[L.kSure, '99%']
+							]
+						};
+					})
+				};
+			if (s.era === 3)
+				return {
+					kind: 'choice',
+					...head(L.shop4K, L.shop4H),
+					two: false,
+					pick: 'erp',
+					choices: sorted(ERPS).map(([id, o]) => {
+						const price = id === 'oddoo' ? Math.min(o.price, s.hours) : o.price;
+						return {
+							id,
+							name: L.erps[id][0],
+							price: money(price),
+							desc: L.erps[id][1],
+							disabled: s.hours < price,
+							specs: [
+								[L.kAuto, nf(o.auto * 60) + '/min'],
+								[L.kExc, Math.round(o.exc * 100) + '%'],
+								[L.kRule, o.ruleCost ? money(o.ruleCost) : L.free]
+							]
+						};
+					})
+				};
+			if (s.era === 2) {
+				const cheapest = Math.min(...Object.values(PKGS).map((o) => o.price));
+				return {
+					kind: 'choice',
+					...head(L.shop3K, L.shop3H),
+					two: false,
+					pick: 'pkg',
+					choices: sorted(PKGS).map(([id, o]) => {
+						const price = o.price === cheapest ? Math.min(o.price, s.hours) : o.price;
+						return {
+							id,
+							name: L.pkgs[id][0],
+							price: money(price),
+							desc: L.pkgs[id][1],
+							disabled: s.hours < price,
+							specs: [
+								[L.kBatch, String(o.batch)],
+								[L.kCool, o.cd + ' s'],
+								[L.kAcc, o.err < 0.05 ? L.low : o.err < 0.09 ? L.mid : L.high]
+							]
+						};
+					})
+				};
+			}
+			return {
+				kind: 'choice',
+				...head(L.shopK, L.shopH),
+				two: false,
+				pick: 'sheet',
+				choices: sorted(SHEETS).map(([id, o]) => {
+					const price = id === 'visi' ? Math.min(o.price, s.hours) : o.price;
+					return {
+						id,
+						name: L.sheets[id][0],
+						price: money(price),
+						desc: L.sheets[id][1],
+						disabled: s.hours < price,
+						specs: [
+							[L.kKeys, String(o.keys)],
+							[L.kFill, String(o.rows)],
+							[L.kCool, o.cd + ' s'],
+							[L.kRisk, o.risk < 0.08 ? L.low : o.risk < 0.11 ? L.mid : L.high]
+						]
+					};
 				})
-		);
-		const f = sh.querySelector<HTMLElement>('button:not([disabled])');
-		if (f) setTimeout(() => f.focus(), 50);
+			};
+		}
+		const scores = [
+			big(money(s.earned), L.sc[0]),
+			big(money(s.fines), L.sc[1], true),
+			big(money(s.earned - s.fines), L.sc[2])
+		];
+		if (s.phase === 'bankrupt') {
+			const y = Math.floor(year());
+			return {
+				kind: 'end',
+				kick: tpl(L.bkK, { y }),
+				title: L.bkH,
+				notes: [note(tpl(L.bkP, { a: L.agents[s.agent!][0], n: fmt(s.caught6 || 0) }))],
+				table: null,
+				big: [scores[0], scores[1], big(money(s.hours), L.bkCash, true)],
+				timelines: timelines(),
+				tlLabel: L.finC[0],
+				brand: '',
+				small: '',
+				pilot: pilot(),
+				share: tpl(L.shareBk, { y }),
+				buttons: [
+					...(snap6 ? [{ act: 'retry6' as const, label: L.bkRetry, ghost: false }] : []),
+					{ act: 'again' as const, label: L.again, ghost: true }
+				]
+			};
+		}
+		if (s.phase === 'finale') {
+			const why = ['some', 'some', 'no', 'no', 'q', 'art'];
+			const notes = [note(L.finP)];
+			if (s.autoN) notes.push(note(tpl(L.finAuto, { n: fmt(s.autoN) })));
+			if (s.fin6 && s.fin6.n)
+				notes.push(note(tpl(L.fin6, { n: fmt(s.fin6.n), f: money(s.fin6.f) }), true));
+			return {
+				kind: 'end',
+				kick: L.finK,
+				title: L.finH,
+				notes,
+				table: {
+					head: [L.finC[0], L.finC[1], L.finC[2], L.finC[3]],
+					rows: [1, 2, 3, 4, 5, 6].map((e) => {
+						const er = s.errs[e] || '';
+						const played = er.length > 0;
+						const bad = [...er].filter((c) => c !== '0').length - (e === 6 ? 0 : s.foundE[e] || 0);
+						return {
+							name: L.era[e][0],
+							sub: L.era[e][1],
+							rate: played ? fmt(Math.round(er.length / (ERA[e].dur / 60))) : '–',
+							errors: played ? fmt(Math.max(0, bad)) : '–',
+							bad: played && bad > 0,
+							why: L.why[why[e - 1]],
+							ok: why[e - 1] === 'art'
+						};
+					})
+				},
+				big: scores,
+				timelines: timelines(),
+				tlLabel: L.finC[0],
+				brand: L.brand,
+				small: 'vatmiraal.be · ' + L.note,
+				pilot: pilot(),
+				share: tpl(L.shareFin, { e: money(s.earned), f: money(s.fines) }),
+				buttons: [
+					{ act: 'more', label: L.more, ghost: false },
+					{ act: 'again', label: L.again, ghost: true }
+				]
+			};
+		}
+		if (s.phase === 'soon')
+			return {
+				kind: 'end',
+				kick: tpl(L.soonK, { n: s.era }),
+				title: L.soonH,
+				notes: [note(L.soonP)],
+				table: null,
+				big: scores,
+				timelines: [],
+				tlLabel: '',
+				brand: '',
+				small: '',
+				pilot: null,
+				share: '',
+				buttons: [
+					{ act: 'more', label: L.more, ghost: false },
+					{ act: 'again', label: L.again, ghost: true }
+				]
+			};
+		return null;
+	}
+	function openModal() {
+		const m = modalFor();
+		V.modal = m;
+		V.modalSeq++;
+		Music.duck(!!m);
+	}
+	function pick(kind: 'sheet' | 'pkg' | 'erp' | 'agent' | 'heim', id: string) {
+		if (kind === 'sheet') pickSheet(id);
+		else if (kind === 'pkg') pickPkg(id);
+		else if (kind === 'erp') pickErp(id);
+		else if (kind === 'agent') pickAgent(id);
+		else if (id === '1') pickHeim();
+		else pickNoHeim();
 	}
 	function doReview(i: number) {
 		const A = AUDIT(s.era, s.audTy);
@@ -4736,84 +4823,8 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	}
 	/* sharing: the link always points to the game on vatmiraal.be, in the player's language */
 	const shareBase = () => 'https://vatmiraal.be/' + s.lang + '/heimdall/game';
-	let shareMsg = '';
-	function shareBlock(msg: string) {
-		shareMsg = msg;
-		const u = shareBase(),
-			full = msg + ' ' + u,
-			e = encodeURIComponent;
-		const links = [
-			['LinkedIn', 'https://www.linkedin.com/feed/?shareActive=true&text=' + e(full)],
-			['WhatsApp', 'https://wa.me/?text=' + e(full)],
-			['Bluesky', 'https://bsky.app/intent/compose?text=' + e(full)],
-			['X', 'https://x.com/intent/post?text=' + e(msg) + '&url=' + e(u)],
-			[L.shareMail, 'mailto:?subject=' + e(document.title) + '&body=' + e(msg + '\n\n' + u)]
-		];
-		return `<div class="share"><p class="kick">${L.shareH}</p><div class="sh">${'share' in navigator ? `<button class="nat" data-act="shareNat">${L.shareNat}</button>` : ''}${links.map(([n, h]) => `<a href="${h}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}<button data-act="shareCopy">${L.shareCopy}</button></div></div>`;
-	}
-	function shareUrl() {
-		return shareBase();
-	}
-	function sharePop(o?: boolean) {
-		const p = $('sharePop');
-		if (o === undefined) o = p.hidden;
-		if (o && navigator.share) {
-			shareMsg = L.shareGame;
-			navigator.share({ title: document.title, text: shareMsg, url: shareUrl() }).catch(() => {});
-			return;
-		}
-		p.hidden = !o;
-		$('bShare').setAttribute('aria-expanded', String(o));
-		if (!o) return;
-		p.innerHTML = shareBlock(L.shareGame).replace(L.shareH, L.shareNat);
-		p.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(
-			(b) => (b.onclick = () => act(b.dataset.act!, b))
-		);
-	}
-	$('bShare').onclick = (e) => {
-		e.stopPropagation();
-		sharePop();
-	};
-	addEventListener('click', (e: MouseEvent) => {
-		const p = $('sharePop');
-		if (!p.hidden && !p.contains(e.target as Node)) sharePop(false);
-	});
-	async function shareCopy(btn?: HTMLElement) {
-		const txt = shareMsg + ' ' + shareUrl();
-		let ok = false;
-		try {
-			await navigator.clipboard.writeText(txt);
-			ok = true;
-		} catch {
-			const ta = document.createElement('textarea');
-			ta.value = txt;
-			ta.style.position = 'fixed';
-			ta.style.opacity = '0';
-			document.body.appendChild(ta);
-			ta.select();
-			try {
-				ok = document.execCommand('copy');
-			} catch {
-				// best effort: storage, audio or the pointer may not be available
-			}
-			ta.remove();
-		}
-		if (ok && btn) {
-			btn.textContent = '✓ ' + L.shareCopy;
-			setTimeout(() => {
-				btn.textContent = L.shareCopy;
-			}, 1800);
-		}
-	}
-	function act(a: string, btn?: HTMLElement) {
-		if (a === 'shareNat') {
-			navigator.share({ title: document.title, text: shareMsg, url: shareUrl() }).catch(() => {});
-			return;
-		}
-		if (a === 'shareCopy') {
-			shareCopy(btn);
-			return;
-		}
+	let sure = false;
+	function act(a: string) {
 		if (a === 'next') {
 			if (s.era < 6) {
 				s.phase = 'shop';
@@ -4826,7 +4837,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 			retry6();
 		} else if (a === 'more') {
 			s.phase = 'free';
-			$('modal').classList.remove('show');
+			V.modal = null;
 			Music.duck(false);
 			save();
 		} else if (a === 'again') reset();
@@ -4850,7 +4861,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		s.rev = null;
 		hist.length = 0;
 		flies.length = 0;
-		$('modal').classList.remove('show');
+		V.modal = null;
 		snd('buy');
 		Music.theme(2);
 		text();
@@ -4881,7 +4892,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		flies.length = 0;
 		fill.on = false;
 		fillCd = 0;
-		$('modal').classList.remove('show');
+		V.modal = null;
 		snd('buy');
 		Music.theme(3);
 		text();
@@ -4921,7 +4932,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		VIZ.length = 0;
 		autoAcc = 0;
 		clerkAcc = 0;
-		$('modal').classList.remove('show');
+		V.modal = null;
 		snd('buy');
 		Music.theme(5);
 		text();
@@ -4978,7 +4989,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		VIZ.length = 0;
 		autoAcc = 0;
 		clerkAcc = 0;
-		$('modal').classList.remove('show');
+		V.modal = null;
 		snd('buy');
 		Music.theme(6);
 		text();
@@ -5013,7 +5024,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		flies.length = 0;
 		autoAcc = 0;
 		clerkAcc = 0;
-		$('modal').classList.remove('show');
+		V.modal = null;
 		snd('buy');
 		Music.theme(5);
 		text();
@@ -5042,7 +5053,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		flies.length = 0;
 		fill.on = false;
 		fillCd = 0;
-		$('modal').classList.remove('show');
+		V.modal = null;
 		snd('buy');
 		Music.theme(4);
 		text();
@@ -5057,33 +5068,14 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 				? s.ruleOrd
 				: ['be', 'food', 'eu'].concat(s.svc ? ['svc'] : []);
 		const codes = ['n', 'v', 'eu'].concat(s.svc ? ['rc'] : []);
-		$('ruleRows').innerHTML = cats
-			.map(
-				(c) =>
-					`<div class="rrow ${s.up.spec && s.rules[c] !== RIGHT[c] ? 'badrule' : ''}" data-cat="${c}"><span>${L.cats[c]}</span><div class="seg">${codes.map((k) => `<button data-rule="${c}:${k}" class="${s.rules[c] === k ? 'on' : ''}">${L.codeS[k]}</button>`).join('')}</div></div>`
-			)
-			.join('');
-		$('ruleRows')
-			.querySelectorAll<HTMLButtonElement>('[data-rule]')
-			.forEach(
-				(b) =>
-					(b.onclick = () => {
-						const [c, k] = b.dataset.rule!.split(':');
-						if (s.rules[c] === k) return;
-						const cost = ERPS[s.erp!].ruleCost;
-						if (s.hours < cost) {
-							hintNow('hRuleCost');
-							return;
-						}
-						s.hours -= cost;
-						s.rules[c] = k;
-						snd('buy');
-						if (cost) floatTxt(-cost, 'rule');
-						renderRules();
-						save();
-					})
-			);
-		$('rNote').textContent =
+		const rows: IRuleRow[] = cats.map((c) => ({
+			cat: c,
+			label: L.cats[c],
+			bad: !!s.up.spec && s.rules[c] !== RIGHT[c],
+			options: codes.map((k) => ({ k, label: L.codeS[k], on: s.rules[c] === k }))
+		}));
+		setJ(V.rules, 'rows', rows);
+		V.rules.note =
 			(ERPS[s.erp!].ruleCost
 				? tpl(L.ruleCostNote, { c: money(ERPS[s.erp!].ruleCost) })
 				: L.ruleNote) +
@@ -5092,9 +5084,23 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 				? ' ' + L.specFrown
 				: '');
 	}
+	function setRule(c: string, k: string) {
+		if (s.era !== 4 || s.rules[c] === k) return;
+		const cost = ERPS[s.erp!].ruleCost;
+		if (s.hours < cost) {
+			hintNow('hRuleCost');
+			return;
+		}
+		s.hours -= cost;
+		s.rules[c] = k;
+		snd('buy');
+		if (cost) floatTxt(-cost, 'rule');
+		renderRules();
+		save();
+	}
 	function showEra() {
-		$('ovEra').classList.add('show');
-		setTimeout(() => $('ovEra').classList.remove('show'), 3400);
+		V.eraOv.show = true;
+		setTimeout(() => (V.eraOv.show = false), 3400);
 		if (s.era >= 2)
 			setTimeout(
 				() =>
@@ -5117,7 +5123,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	function startGame() {
 		s.started = true;
 		if (s.mus) Music.start(1);
-		$('ovIntro').classList.remove('show');
+		V.intro.show = false;
 		showEra();
 		s.lastProg = s.t;
 		save();
@@ -5132,12 +5138,11 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		shopOpen = !!o;
 		if (o) fillEnd();
 		ROOT.classList.toggle('shopOpen', shopOpen);
+		V.shopOpen = shopOpen;
 		document.body.style.overflow = shopOpen ? 'hidden' : '';
 		if (o) $('upsCard').scrollTop = 0;
 		ui();
 	}
-	$('shopBar').onclick = () => shop(true);
-	$('bShopX').onclick = $('shopBg').onclick = () => shop(false);
 	let snap6: string | null = null;
 	try {
 		snap6 = localStorage.getItem('vtth2snap');
@@ -5148,16 +5153,16 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	/* ================= hints ================= */
 	let hintT = 0;
 	function hintNow(k: string) {
-		$('hint').textContent = L[k] as string;
-		$('hint').classList.add('show');
+		V.hint.text = L[k] as string;
+		V.hint.show = true;
 		hintT = performance.now();
 	}
 	function hints() {
 		if (!playing()) {
-			$('hint').classList.remove('show');
+			V.hint.show = false;
 			return;
 		}
-		if (performance.now() - hintT > 5000) $('hint').classList.remove('show');
+		if (performance.now() - hintT > 5000) V.hint.show = false;
 		if (s.t - s.lastProg > (s.done === 0 ? 6 : 20) && performance.now() - hintT > 9000) {
 			const canBuy = visibleUps().some(
 				(u: IUp) => s.up[u.id] < u.max && s.hours >= costOf(u, s.up[u.id])
@@ -6517,26 +6522,13 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	}
 
 	/* ================= input ================= */
-	$('tap').addEventListener('pointerdown', (e) => {
-		e.preventDefault();
-		tap();
-	});
 	cv.addEventListener('pointerdown', () => tap());
-	const F = $('fill');
-	F.addEventListener('pointerdown', (e) => {
-		e.preventDefault();
-		try {
-			F.setPointerCapture(e.pointerId);
-		} catch {
-			// best effort: storage, audio or the pointer may not be available
-		}
+	/* holding the fill-down button (Actions.svelte) or the space bar */
+	function fillDown() {
 		held = true;
 		fillStart();
 		if (fill.on) fill.src = 'in';
-	});
-	['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) =>
-		F.addEventListener(ev, release)
-	);
+	}
 	/* a hold must never get stuck: any release anywhere, leaving the window or switching tabs ends it */
 	let held = false;
 	function release() {
@@ -6551,14 +6543,13 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	docOn('visibilitychange', () => {
 		if (document.hidden && fill.on) release();
 	});
-	F.addEventListener('contextmenu', (e) => e.preventDefault());
 	addEventListener('keydown', (e: KeyboardEvent) => {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (shopOpen) {
 			if (e.key === 'Escape') shop(false);
 			return;
 		}
-		if ($('modal').classList.contains('show')) return;
+		if (V.modal) return;
 		const tg = e.target as HTMLElement | null;
 		if (
 			s.era === 6 &&
@@ -6622,27 +6613,6 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	addEventListener('keyup', (e: KeyboardEvent) => {
 		if (e.code === 'Space') release();
 	});
-	document.querySelectorAll<HTMLButtonElement>('.cbtns button').forEach((b) =>
-		b.addEventListener('pointerdown', (e) => {
-			e.preventDefault();
-			chooseCode(b.dataset.c!);
-		})
-	);
-	$('bStart').onclick = startGame;
-	$('bHandle').onclick = () => {
-		if (s.started && s.phase === 'play' && s.era === 6) handleTodo();
-	};
-	$('bForce').onclick = () => {
-		if (s.started && s.phase === 'play' && s.era === 6) forceTodo();
-	};
-	$('bEvOk').onclick = () => judgeEv(true);
-	$('bEvBad').onclick = () => judgeEv(false);
-	$('bOk').onclick = () => {
-		if (s.started && s.phase === 'play' && (s.era === 5 || !s.heim)) judge(true);
-	};
-	$('bBad').onclick = () => {
-		if (s.started && s.phase === 'play' && (s.era === 5 || !s.heim)) judge(false);
-	};
 	/* start at a later era: a typical office from the eras before, then the shop that opens the chosen era */
 	const KITS: Record<number, IKit> = {
 		2: {
@@ -6813,27 +6783,24 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		flies.length = 0;
 		fill.on = false;
 		fillCd = 0;
-		$('ovIntro').classList.remove('show');
+		V.intro.show = false;
 		if (s.mus) Music.start(n - 1);
 		text();
 		openModal();
 		save();
 	}
-	$('ovIntro')
-		.querySelectorAll<HTMLButtonElement>('[data-jump]')
-		.forEach((b) => (b.onclick = () => startAt(+b.dataset.jump!)));
-	$('bSnd').onclick = () => {
+	function toggleSound() {
 		s.snd = !s.snd;
 		text();
 		save();
-	};
-	$('bMus').onclick = () => {
+	}
+	function toggleMusic() {
 		s.mus = !s.mus;
 		if (s.mus) Music.start(s.era);
 		else Music.stop();
 		text();
 		save();
-	};
+	}
 	addEventListener('pointerdown', () => {
 		if (s.started && s.mus && !Music.playing()) Music.start(s.era);
 	});
@@ -6856,28 +6823,31 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		fill.on = false;
 		fillCd = 0;
 		banClose();
-		$('modal').classList.remove('show');
-		$('ovEra').classList.remove('show');
-		$('ovIntro').classList.add('show');
+		V.modal = null;
+		V.eraOv.show = false;
+		V.intro.show = true;
 		text();
 		save();
 	}
-	let sure = 0;
-	$('bReset').onclick = () => {
-		if (performance.now() - sure < 3000) {
+	/* "start over" asks once: a second press within 3 s resets */
+	let sureT = 0;
+	function resetAsk() {
+		if (sure && performance.now() - sureT < 3000) {
+			sure = false;
 			reset();
-			sure = 0;
 		} else {
-			sure = performance.now();
-			$('bReset').textContent = L.sure;
+			sure = true;
+			sureT = performance.now();
+			V.foot.reset = L.sure;
 			setTimeout(() => {
-				$('bReset').textContent = L.reset;
+				sure = false;
+				V.foot.reset = L.reset;
 			}, 3000);
 		}
-	};
+	}
 
 	text();
-	if (!s.started) $('ovIntro').classList.add('show');
+	if (!s.started) V.intro.show = true;
 	raf = requestAnimationFrame(frame);
 
 	if (TEST)
@@ -6940,6 +6910,38 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		};
 
 	return {
+		buy(id: string) {
+			const u = E().ups.find((x: IUp) => x.id === id);
+			if (u) buy(u);
+		},
+		shop,
+		toggleMusic,
+		toggleSound,
+		start: startGame,
+		startAt,
+		tap,
+		fillDown,
+		fillUp: release,
+		code: (c: string) => chooseCode(c),
+		rule: setRule,
+		handle: () => {
+			if (s.started && s.phase === 'play' && s.era === 6) handleTodo();
+		},
+		force: () => {
+			if (s.started && s.phase === 'play' && s.era === 6) forceTodo();
+		},
+		judge: (ok: boolean) => {
+			if (s.started && s.phase === 'play' && (s.era === 5 || !s.heim)) judge(ok);
+		},
+		judgeEvent: (ok: boolean) => judgeEv(ok),
+		bannerAction: () => {
+			if (banKey === 'rateEv') fixRate();
+			else if (banKey === 'floppy') swapFloppy();
+		},
+		review: doReview,
+		pick,
+		act,
+		reset: resetAsk,
 		setLang(l: string) {
 			if (isLang(l) && l !== s.lang) {
 				s.lang = l;
