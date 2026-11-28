@@ -8,14 +8,15 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import './game.css';
-
-	interface IGame {
-		setLang: (lang: string) => void;
-		destroy: () => void;
-	}
+	import { createView, type IGameApi } from './view.svelte';
+	import GameBar from './GameBar.svelte';
+	import Stats from './Stats.svelte';
+	import ShopBar from './ShopBar.svelte';
+	import UpgradeSheet from './UpgradeSheet.svelte';
 
 	let root: HTMLDivElement | undefined = $state();
-	let game: IGame | undefined;
+	const view = createView();
+	let game: IGameApi | undefined = $state();
 
 	// On phones the whole game fits one screen: the site header gets slimmer on this page only.
 	onMount(() => {
@@ -39,7 +40,8 @@
 			if (cancelled || !root) return;
 			game = createGame(root, {
 				lang: page.data.lang,
-				test: page.url.searchParams.has('test')
+				test: page.url.searchParams.has('test'),
+				view
 			});
 		});
 		return () => {
@@ -56,33 +58,7 @@
 <!-- Labels and headings are empty here on purpose: engine.js fills them in the player's language. -->
 <!-- svelte-ignore a11y_consider_explicit_label, a11y_missing_content -->
 <div class="vg" bind:this={root}>
-	<div class="top">
-		<h1 id="tTitle"></h1>
-		<span class="chip" id="tEra"></span>
-		<div class="tb">
-			<button id="bShare" class="ico" aria-haspopup="true" aria-expanded="false"
-				><svg
-					viewBox="0 0 24 24"
-					width="18"
-					height="18"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-					><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle
-						cx="18"
-						cy="19"
-						r="3"
-					/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg
-				></button
-			>
-			<button id="bMus" class="ico" aria-pressed="true" aria-label="♪"></button>
-			<button id="bSnd" class="ico" aria-pressed="true" aria-label="🔊"></button>
-			<div id="sharePop" hidden></div>
-		</div>
-	</div>
+	<GameBar {view} api={game} />
 	<main class="wrap">
 		<div class="stage">
 			<canvas id="scene" width="320" height="180" tabindex="0"></canvas>
@@ -109,19 +85,8 @@
 			</div>
 		</div>
 		<div class="panel">
-			<section class="card">
-				<p class="kick" id="lGoal"></p>
-				<div class="goal"><b id="vDone">0</b><span id="vGoal"></span></div>
-				<div class="meter"><i id="mGoal"></i></div>
-				<div class="stats">
-					<div class="st"><b id="vHours">0</b><span id="lHours"></span></div>
-					<div class="st"><b id="vCli">0</b><span id="lCli"></span></div>
-					<div class="st"><b id="vTray">0</b><span id="lTray"></span></div>
-					<div class="st"><b id="vRate">0</b><span id="lRate"></span></div>
-				</div>
-				<div class="fines"><span id="lFines"></span><b id="vFines">0</b></div>
-			</section>
-			<button id="shopBar" hidden><b id="shopL"></b><span id="shopS"></span></button>
+			<Stats {view} />
+			<ShopBar {view} api={game} />
 			<div class="acts" id="acts">
 				<button id="tap"
 					><span id="lTap"></span><span class="keys" id="keys"></span><kbd class="kc kco">⌨</kbd
@@ -174,19 +139,10 @@
 					></i></button
 				>
 			</div>
-			<section class="card" id="upsCard" aria-label="upgrades">
-				<div class="shopHd">
-					<p class="kick" id="lUps"></p>
-					<span id="lPause"></span><button id="bShopX" aria-label="✕"
-						>✕<kbd class="kc kco">Esc</kbd></button
-					>
-				</div>
-				<div class="ups" id="ups"><div class="owned" id="owned" hidden></div></div>
-			</section>
+			<UpgradeSheet {view} api={game} />
 			<div class="foot"><span id="lNote"></span><button id="bReset"></button></div>
 		</div>
 	</main>
-	<div id="shopBg"></div>
 	<div class="modal" id="modal" role="dialog" aria-modal="true">
 		<div class="sheet" id="sheet"></div>
 	</div>

@@ -1642,3 +1642,18 @@
 		min-height: 30px;
 	}
 }
+
+/* the panels rendered by Svelte components */
+.vg svg.meter {
+	display: block;
+	width: 100%;
+}
+.vg svg.meter rect {
+	fill: var(--acc);
+}
+.vg #shopBg {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	cursor: default;
+}

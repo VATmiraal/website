@@ -1,3 +1,5 @@
+import type { IGameApi, IGameView, IUpView } from './view.svelte';
+
 /*
  * "Van typmachine tot Heimdall": the game engine. Ported from the single-file game.
  * createGame(root, { lang, test }) runs the game inside root (the markup of Game.svelte)
@@ -161,9 +163,12 @@ type Loose<T> = T extends string
 interface IGameOptions {
 	lang?: string;
 	test?: boolean;
+	/** what the Svelte panels show; written once per frame */
+	view: IGameView;
 }
 
-export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
+export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
+	const V = OPTS.view;
 	const ac = new AbortController();
 	let dead = false,
 		raf = 0;
@@ -3204,8 +3209,8 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	function text() {
 		L = S[s.lang];
 		const ERL = s.era === 6 && !s.heim ? L.era6b : L.era[s.era];
-		$('tTitle').textContent = L.title;
-		$('tEra').textContent = ERL[0] + ' · ' + ERL[1];
+		V.title = L.title;
+		V.era = ERL[0] + ' · ' + ERL[1];
 		$('iK').textContent = L.iK;
 		$('iH').textContent = L.iH;
 		$('iP').textContent = L.iP;
@@ -3218,48 +3223,25 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		$('eK').textContent = er[0];
 		$('eH').textContent = er[1];
 		$('eP').textContent = er[2];
-		$('lGoal').textContent = L.goal;
-		$('lHours').textContent = L.hours;
-		$('lCli').textContent = L.cli;
-		$('lTray').textContent = L.tray;
-		$('lRate').textContent = L.rate;
-		$('lFines').textContent = L.fines;
+		V.goalLabel = L.goal;
+		V.hoursLabel = L.hours;
+		V.clientsLabel = L.cli;
+		V.trayLabel = L.tray;
+		V.rateLabel = L.rate;
+		V.finesLabel = L.fines;
 		$('lTap').textContent = L.tap[s.era];
 		$('lFill').textContent = L.fill;
-		$('lUps').textContent = L.ups;
+		V.shopLabel = L.ups;
+		V.pausedLabel = L.paused;
+		V.boughtLabel = L.bought;
 		$('lNote').textContent = L.note;
 		$('bReset').textContent = L.reset;
 		$('scene').setAttribute('aria-label', L.scene);
-		{
-			const ic = (b: HTMLElement, on: boolean, lab: string, svg: string) => {
-				b.innerHTML = svg;
-				b.classList.toggle('off', !on);
-				b.setAttribute('aria-pressed', String(on));
-				b.setAttribute('aria-label', lab);
-				b.title = lab;
-			};
-			const SP =
-					'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/>',
-				NO = '<path d="m3 3 18 18"/>';
-			ic(
-				$('bSnd'),
-				s.snd,
-				s.snd ? L.sndOn : L.sndOff,
-				SP +
-					(s.snd ? '<path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>' : NO) +
-					'</svg>'
-			);
-			ic(
-				$('bMus'),
-				s.mus,
-				s.mus ? L.musOn : L.musOff,
-				'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' +
-					(s.mus ? '' : NO) +
-					'</svg>'
-			);
-		}
-		$('bShare').setAttribute('aria-label', L.shareNat);
-		$('bShare').title = L.shareNat;
+		V.mus = s.mus;
+		V.snd = s.snd;
+		V.musLabel = s.mus ? L.musOn : L.musOff;
+		V.sndLabel = s.snd ? L.sndOn : L.sndOff;
+		V.shareLabel = L.shareNat;
 		$('fill').hidden = s.era < 2 || s.era >= 4;
 		$('tap').hidden = s.era >= 3;
 		$('codes').hidden = s.era < 3 || s.era >= 5;
@@ -3279,95 +3261,78 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		setK($('cN'), L.code.n, '1');
 		setK($('cV'), L.code.v, '2');
 		setK($('cE'), L.codeB4.eu, '3');
-		renderUps();
+		upsKey = '';
 		if (s.phase !== 'play') openModal();
 		if (banKey) banner(banKey, banArg, true);
 		ui(true);
 	}
-	let upsSig = '';
 	function visibleUps() {
 		return E().ups.filter((u: IUp) => !u.need || u.need(s));
 	}
 	const infl = () => 1; // prices rise only within a branch (the n-th clerk), never because you bought something else
 	const costOf = (u: IUp, n: number) => Math.round(u.cost(n) * infl());
-	/* the list is keyed: cards are added and removed one by one, never rebuilt, so nothing jumps and the sideways scroll stays put */
-	const upsSigNow = () =>
-		s.era +
-		s.lang +
-		':' +
-		visibleUps()
-			.map((u: IUp) => u.id + (s.up[u.id] >= u.max ? '!' : ''))
-			.join(',');
-	let upsBase = '';
-	function renderUps() {
-		upsSig = upsSigNow();
-		const wrap = $('ups'),
-			own = $('owned'),
-			vis = visibleUps();
-		const base = s.era + s.lang,
-			fresh = upsBase === base;
-		if (!fresh) {
-			[...wrap.children].forEach((c) => {
-				if (c !== own) c.remove();
+	/* The upgrade cards for the panel. Cards that show up during an era (not at its start) flash once. */
+	let upsKey = '';
+	const upsSeen = new Set<string>();
+	function syncUps() {
+		const vis = visibleUps(),
+			key = s.era + s.lang;
+		const freshAllowed = upsKey === key;
+		if (!freshAllowed) {
+			upsSeen.clear();
+			upsKey = key;
+		}
+		const next: IUpView[] = vis
+			.filter((u: IUp) => s.up[u.id] < u.max)
+			.map((u: IUp) => {
+				const n = s.up[u.id],
+					label = L.U[u.lab || u.id];
+				const fresh = freshAllowed && !upsSeen.has(u.id);
+				upsSeen.add(u.id);
+				return {
+					id: u.id,
+					name: label[0],
+					desc: label[1],
+					cost: money(costOf(u, n)),
+					fx: fxText(u.id),
+					count: u.max > 1 && n ? L.owned + n : '',
+					disabled: s.hours < costOf(u, n),
+					isNew: ['spec', 'eumod', 'y2k', 'maint'].includes(u.id) && !n && !u.lab,
+					fresh: fresh || !!V.ups.find((o) => o.id === u.id && o.fresh)
+				};
 			});
-			upsBase = base;
-		}
-		const want = vis.filter((u: IUp) => s.up[u.id] < u.max),
-			got = vis.filter((u: IUp) => s.up[u.id] >= u.max);
-		const keep = new Set(want.map((u: IUp) => 'u_' + u.id).concat('owned'));
-		[...wrap.children].forEach((c) => {
-			if (!keep.has(c.id)) c.remove();
-		});
-		let prev: HTMLElement | null = null;
-		for (const u of want) {
-			let b = $('u_' + u.id);
-			if (!b) {
-				b = document.createElement('button');
-				b.className = 'up' + (fresh ? ' fresh' : '');
-				b.id = 'u_' + u.id;
-				b.innerHTML = `<span class="n">${L.U[u.lab || u.id][0]}<em></em></span><span class="c"></span><span class="d">${L.U[u.lab || u.id][1]}</span><span class="fx"><i></i></span>`;
-				b.onclick = () => buy(u);
-			}
-			const ref: ChildNode | null = prev ? prev.nextSibling : wrap.firstChild;
-			if (b !== ref) wrap.insertBefore(b, ref);
-			prev = b;
-		}
-		if (wrap.lastChild !== own) wrap.appendChild(own);
-		own.hidden = !got.length;
-		own.innerHTML = got.length
-			? `<span class="ok">${L.bought}</span>` +
-				got
-					.map(
-						(u: IUp) =>
-							`<span class="chip">${L.U[u.lab || u.id][0]}${u.max > 1 ? ' ' + L.owned + s.up[u.id] : ''}</span>`
-					)
-					.join('')
-			: '';
+		// same cards in the same order: update fields in place, so Svelte only touches what changed
+		if (next.length === V.ups.length && next.every((u, i) => u.id === V.ups[i].id)) {
+			next.forEach((u, i) => {
+				const o = V.ups[i];
+				for (const k of Object.keys(u) as (keyof IUpView)[])
+					if (o[k] !== u[k]) (o as unknown as Record<string, unknown>)[k] = u[k];
+			});
+		} else V.ups = next;
+		const owned = vis
+			.filter((u: IUp) => s.up[u.id] >= u.max)
+			.map((u: IUp) => ({
+				id: u.id,
+				label: L.U[u.lab || u.id][0] + (u.max > 1 ? ' ' + L.owned + s.up[u.id] : '')
+			}));
+		if (owned.map((o) => o.label).join('|') !== V.owned.map((o) => o.label).join('|'))
+			V.owned = owned;
 	}
-	const setT = (el: Element | null, v: string) => {
-		if (!el) return;
-		if (el.textContent !== v) el.textContent = v;
-	};
+
 	let keyDots = -1;
 	function ui(force?: boolean) {
 		const k = keysPer();
-		$('vDone').textContent = fmt(s.done) + ' ' + L.inv;
-		$('vGoal').textContent =
+		V.done = fmt(s.done) + ' ' + L.inv;
+		V.goal =
 			s.phase === 'free'
 				? ''
 				: tpl(s.era === 6 ? L.left6 : L.left, { t: mmss(left()), y: E().y0 + E().yrs - 1 });
-		$('mGoal').style.width = Math.min(100, (s.te / E().dur) * 100) + '%';
-		{
-			const v = money(s.hours),
-				el = $('vHours');
-			el.textContent = v;
-			el.classList.toggle('l1', v.length > 9 && v.length <= 12);
-			el.classList.toggle('l2', v.length > 12);
-		}
-		$('vCli').textContent = fmt(clients());
-		$('vTray').textContent = fmt(Math.max(0, s.tray - (fill.on ? fill.rows : 0)));
-		$('vRate').textContent = fmt(rateNow());
-		$('vFines').textContent = money(s.fines);
+		V.meter = Math.min(100, (s.te / E().dur) * 100);
+		V.hours = money(s.hours);
+		V.clients = fmt(clients());
+		V.tray = fmt(Math.max(0, s.tray - (fill.on ? fill.rows : 0)));
+		V.rate = fmt(rateNow());
+		V.fines = money(s.fines);
 		if (force || keyDots !== k) {
 			$('keys').innerHTML = '<i></i>'.repeat(k);
 			keyDots = k;
@@ -3546,38 +3511,20 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 					: `${sheetRows()} ${L.fillRows}`;
 			$('fillCd').style.width = (fillCd > 0 ? (1 - fillCd / sh.cd) * 100 : 100) + '%';
 		}
-		if (upsSigNow() !== upsSig) renderUps();
-		for (const u of visibleUps()) {
-			const b = $('u_' + u.id);
-			if (!b) continue;
-			const n = s.up[u.id],
-				d = s.hours < costOf(u, n);
-			if (b.disabled !== d) b.disabled = d;
-			setT(b.querySelector<HTMLElement>('em'), u.max > 1 && n ? L.owned + n : '');
-			const nw = ['spec', 'eumod', 'y2k', 'maint'].includes(u.id) && !n && !u.lab;
-			if (b.classList.contains('new') !== nw) b.classList.toggle('new', nw);
-			setT(b.querySelector<HTMLElement>('.c'), money(costOf(u, n)));
-			setT(b.querySelector<HTMLElement>('.fx i'), fxText(u.id));
-		}
+		syncUps();
 		{
 			const op = visibleUps().filter((u: IUp) => s.up[u.id] < u.max),
 				aff = op.filter((u: IUp) => s.hours >= costOf(u, s.up[u.id])).length,
-				nx = op.length ? Math.min(...op.map((u: IUp) => costOf(u, s.up[u.id]))) : null,
-				bar = $('shopBar');
-			bar.hidden = shopOpen || !(s.started && (s.phase === 'play' || s.phase === 'free'));
-			setT($('shopL'), L.ups);
-			setT(
-				$('shopS'),
-				aff ? tpl(L.shopN, { n: aff }) : nx != null ? tpl(L.shopNx, { p: money(nx) }) : ''
-			);
-			if (bar.classList.contains('can') !== aff > 0) bar.classList.toggle('can', aff > 0);
-			if (aff > barCan) {
-				bar.classList.remove('pop');
-				void bar.offsetWidth;
-				bar.classList.add('pop');
-			}
+				nx = op.length ? Math.min(...op.map((u: IUp) => costOf(u, s.up[u.id]))) : null;
+			V.shopShown = !shopOpen && s.started && (s.phase === 'play' || s.phase === 'free');
+			V.shopSub = aff
+				? tpl(L.shopN, { n: aff })
+				: nx != null
+					? tpl(L.shopNx, { p: money(nx) })
+					: '';
+			V.shopCan = aff > 0;
+			if (aff > barCan) V.shopPop++;
 			barCan = aff;
-			setT($('lPause'), L.paused);
 		}
 	}
 
@@ -4770,10 +4717,6 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 			(b) => (b.onclick = () => act(b.dataset.act!, b))
 		);
 	}
-	$('bShare').onclick = (e) => {
-		e.stopPropagation();
-		sharePop();
-	};
 	addEventListener('click', (e: MouseEvent) => {
 		const p = $('sharePop');
 		if (!p.hidden && !p.contains(e.target as Node)) sharePop(false);
@@ -5132,12 +5075,11 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		shopOpen = !!o;
 		if (o) fillEnd();
 		ROOT.classList.toggle('shopOpen', shopOpen);
+		V.shopOpen = shopOpen;
 		document.body.style.overflow = shopOpen ? 'hidden' : '';
 		if (o) $('upsCard').scrollTop = 0;
 		ui();
 	}
-	$('shopBar').onclick = () => shop(true);
-	$('bShopX').onclick = $('shopBg').onclick = () => shop(false);
 	let snap6: string | null = null;
 	try {
 		snap6 = localStorage.getItem('vtth2snap');
@@ -6822,18 +6764,18 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	$('ovIntro')
 		.querySelectorAll<HTMLButtonElement>('[data-jump]')
 		.forEach((b) => (b.onclick = () => startAt(+b.dataset.jump!)));
-	$('bSnd').onclick = () => {
+	function toggleSound() {
 		s.snd = !s.snd;
 		text();
 		save();
-	};
-	$('bMus').onclick = () => {
+	}
+	function toggleMusic() {
 		s.mus = !s.mus;
 		if (s.mus) Music.start(s.era);
 		else Music.stop();
 		text();
 		save();
-	};
+	}
 	addEventListener('pointerdown', () => {
 		if (s.started && s.mus && !Music.playing()) Music.start(s.era);
 	});
@@ -6940,6 +6882,14 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 		};
 
 	return {
+		buy(id: string) {
+			const u = E().ups.find((x: IUp) => x.id === id);
+			if (u) buy(u);
+		},
+		shop,
+		toggleMusic,
+		toggleSound,
+		share: () => sharePop(),
 		setLang(l: string) {
 			if (isLang(l) && l !== s.lang) {
 				s.lang = l;
