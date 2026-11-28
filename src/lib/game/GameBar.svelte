@@ -1,8 +1,22 @@
 <script lang="ts">
 	import type { IGameApi, IGameView } from './view.svelte';
+	import Share from './Share.svelte';
 
 	let { view, api }: { view: IGameView; api: IGameApi | undefined } = $props();
+
+	let shareOpen = $state(false);
+	// On phones the system share sheet; elsewhere a small panel with the share links.
+	function share(e: MouseEvent) {
+		e.stopPropagation();
+		if ('share' in navigator) {
+			navigator
+				.share({ title: view.share.title, text: view.share.game, url: view.share.url })
+				.catch(() => {});
+		} else shareOpen = !shareOpen;
+	}
 </script>
+
+<svelte:window onclick={() => (shareOpen = false)} />
 
 <div class="top">
 	<h1>{view.title}</h1>
@@ -12,13 +26,10 @@
 			id="bShare"
 			class="ico"
 			aria-haspopup="true"
-			aria-expanded="false"
+			aria-expanded={shareOpen}
 			aria-label={view.shareLabel}
 			title={view.shareLabel}
-			onclick={(e) => {
-				e.stopPropagation();
-				api?.share();
-			}}
+			onclick={share}
 		>
 			<svg
 				viewBox="0 0 24 24"
@@ -85,7 +96,12 @@
 					/>{:else}<path d="m3 3 18 18" />{/if}</svg
 			>
 		</button>
-		<!-- filled by the engine: the share links -->
-		<div id="sharePop" hidden></div>
+		{#if shareOpen}
+			<!-- clicks inside the panel must not close it -->
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+			<div id="sharePop" onclick={(e) => e.stopPropagation()}>
+				<Share {view} msg={view.share.game} heading={view.share.native} />
+			</div>
+		{/if}
 	</div>
 </div>

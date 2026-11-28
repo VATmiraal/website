@@ -559,8 +559,11 @@
 	position: absolute;
 	left: 0;
 	bottom: 0;
+	width: 100%;
 	height: 4px;
-	background: rgba(248, 248, 246, 0.6);
+}
+.vg #fill .cd rect {
+	fill: rgba(248, 248, 246, 0.6);
 }
 .vg #fill.on {
 	background: #3a5296;
@@ -1656,4 +1659,39 @@
 	padding: 0;
 	margin: 0;
 	cursor: default;
+}
+.vg .cbtns.c2 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vg .cbtns.c4 {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* the timeline (Timeline.svelte) */
+.vg .tl .base {
+	stroke: var(--line2);
+}
+.vg .tl .area {
+	fill: var(--acc-t);
+}
+.vg .tl .curve {
+	fill: none;
+	stroke: var(--acc);
+	stroke-width: 2;
+}
+.vg .tl .mark {
+	stroke: var(--att);
+	stroke-width: 1;
+	stroke-dasharray: 2 3;
+}
+.vg .tl .dot {
+	fill: var(--att);
+}
+.vg .tl .num {
+	fill: #fff;
+	font-size: 10px;
+	font-weight: 700;
+}
+.vg .tl .tick {
+	fill: var(--faint);
+	font-size: 11px;
 }
