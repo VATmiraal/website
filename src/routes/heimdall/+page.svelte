@@ -5,10 +5,13 @@
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
+	import ShareBar from '$lib/components/ShareBar.svelte';
+	import { SITE_URL } from '$lib/site';
 
 	let m = $derived(tr());
 	let hp = $derived(m.heimdall.page);
 	let gameHref = $derived(`/heimdall/game/index.html?lang=${page.data.lang ?? 'en'}`);
+	let gameShareUrl = $derived(`${SITE_URL}${gameHref}`);
 
 	let containerEl: HTMLDivElement | undefined = $state();
 	let videoEl: HTMLVideoElement | undefined = $state();
@@ -105,6 +108,7 @@
 <section class="game" data-sveltekit-reload>
 	<SectionHeader title={hp.gameTitle} subtitle={hp.gameSub} />
 	<Button href={gameHref} size="lg">{hp.gameCta}</Button>
+	<ShareBar title={hp.gameTitle} url={gameShareUrl} label={hp.gameTitle} compact />
 </section>
 
 <style>

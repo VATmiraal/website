@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Van typmachine tot Heimdall</title>
+<meta name="description" content="Van de typmachine tot Heimdall: speel ons pixelspel en merk zelf waar het misloopt.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VATmiraal">
+<meta property="og:title" content="Van typmachine tot Heimdall">
+<meta property="og:description" content="Van de typmachine tot Heimdall: speel ons pixelspel en merk zelf waar het misloopt.">
+<meta property="og:url" content="https://vatmiraal.be/heimdall/game/index.html">
+<meta property="og:image" content="https://vatmiraal.be/heimdall/game/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 /* VOICE: playful but precise, a short game in the VATmiraal house style
    IDEA: an accounting office that evolves era by era (this build: eras 1 and 2)
@@ -41,6 +51,12 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line2)}
 .btn[disabled]{opacity:.4;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap}
+.share{margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--line2)}
+.share .kick{margin-bottom:8px}
+.share .sh{display:flex;gap:6px;flex-wrap:wrap}
+.share .sh a,.share .sh button{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+.share .sh a:hover,.share .sh button:hover{border-color:var(--ink)}
+.share .sh .nat{background:var(--mark);border-color:var(--mark);color:#fff}
 .hint{position:absolute;left:16px;bottom:16px;max-width:min(520px,80%);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--muted);opacity:0;transform:translateY(6px);transition:opacity .4s var(--ease),transform .4s var(--ease);pointer-events:none}
 .hint.show{opacity:1;transform:none}
 .ban{position:absolute;left:16px;right:calc(28% + 6px);top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);box-shadow:var(--shadow);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.4;opacity:0;transform:translateY(-6px);transition:opacity .35s var(--ease),transform .35s var(--ease);pointer-events:none}
@@ -347,7 +363,7 @@ const S={
   sheets:{visi:['VisiKalk','De eerste, en de goedkoopste. Kleine bladen: de diskette zit snel vol.'],lotto:['Lotto 1-2-3','Groter, sneller, met macro\'s. Een kleine gok bij elke run.'],exsel:['Exsel','De snelste, met het doortrekken dat iedereen kopieert.']},
   kKeys:'Aanslagen per rij',kFill:'Rijen per keer',kRisk:'Risico per keer',kCool:'Wachttijd',low:'laag',mid:'middel',high:'hoger',
   buy:'Kopen',soonK:'Einde tijdperk {n}',soonH:'Einde van het spel.',soonP:'Je score tot nu toe. De btw-controleur heeft maar een paar facturen gezien. De rest staat nog in de boeken.',
-  sc:['Omzet','Boetes','Score'],more:'Verder spelen',again:'Opnieuw beginnen',
+  sc:['Omzet','Boetes','Score'],shareH:'Deel je score',shareNat:'Delen',shareCopy:'Kopieer link',shareMail:'E-mail',shareFin:'Zeventig jaar btw-boekhouding in tien minuten: {e} omzet, {f} aan boetes. Hoeveel fouten laat jij in de boeken?',shareBk:'Ik hield mijn AI-agent, weigerde Heimdall en ging in {y} failliet. Doe jij het beter?',more:'Verder spelen',again:'Opnieuw beginnen',
   note:'Alle cijfers in dit spel zijn fictief.',reset:'Opnieuw beginnen',sure:'Zeker? Tik nog eens.',sndOn:'Geluid aan',sndOff:'Geluid uit',musOn:'Muziek aan',musOff:'Muziek uit',scene:'Een boekhoudkantoor. Tik om te typen.'},
  en:{title:'From typewriter to Heimdall',
   iK:'A game of about ten minutes',iH:'From typewriter to Heimdall',iP:'Run an accounting office through six eras, from the typewriter to Heimdall. Each era lasts one and a half to two minutes. Earn as much as you can with as few errors as you can. Every error the tax auditor finds costs a fine.',start:'Start',jump:'Or start at era',
@@ -470,7 +486,7 @@ const S={
   sheets:{visi:['VisiKalk','The first, and the cheapest. Small sheets: the floppy fills up fast.'],lotto:['Lotto 1-2-3','Bigger, faster, with macros. A small gamble every run.'],exsel:['Exsel','The fastest, with the fill-down everyone copies.']},
   kKeys:'Keystrokes per row',kFill:'Rows per fill',kRisk:'Risk per fill',kCool:'Cooldown',low:'low',mid:'medium',high:'higher',
   buy:'Buy',soonK:'End of era {n}',soonH:'End of the game.',soonP:'Your score so far. The tax auditor has only seen a handful of invoices. The rest are still in the books.',
-  sc:['Revenue','Fines','Score'],more:'Keep playing',again:'Start over',
+  sc:['Revenue','Fines','Score'],shareH:'Share your score',shareNat:'Share',shareCopy:'Copy link',shareMail:'Email',shareFin:'Seventy years of VAT bookkeeping in ten minutes: {e} in revenue, {f} in fines. How many errors do you leave in the books?',shareBk:'I kept my AI agent, turned down Heimdall and went bankrupt in {y}. Can you do better?',more:'Keep playing',again:'Start over',
   note:'All figures in this game are fictional.',reset:'Start over',sure:'Sure? Tap again.',sndOn:'Sound on',sndOff:'Sound off',musOn:'Music on',musOff:'Music off',scene:'An accounting office. Tap to type.'},
  fr:{title:'De la machine à écrire à Heimdall',
   iK:'Un jeu d\'environ dix minutes',iH:'De la machine à écrire à Heimdall',iP:'Dirigez un bureau comptable à travers six époques, de la machine à écrire à Heimdall. Chaque époque dure une minute et demie à deux minutes. Gagnez le plus possible avec le moins d\'erreurs possible. Chaque erreur que trouve le contrôleur TVA coûte une amende.',start:'Commencer',jump:'Ou commencer à l\'époque',
@@ -588,7 +604,7 @@ const S={
   sheets:{visi:['VisiKalk','Le premier, et le moins cher. Petites feuilles : la disquette est vite pleine.'],lotto:['Lotto 1-2-3','Plus grand, plus rapide, avec des macros. Un petit pari à chaque passage.'],exsel:['Exsel','Le plus rapide, avec la recopie que tout le monde imite.']},
   kKeys:'Frappes par ligne',kFill:'Lignes par recopie',kRisk:'Risque par recopie',kCool:'Recharge',low:'faible',mid:'moyen',high:'plus élevé',
   buy:'Acheter',soonK:'Fin de l\'époque {n}',soonH:'Fin du jeu.',soonP:'Votre score jusqu\'ici. Le contrôleur TVA n\'a vu qu\'une poignée de factures. Le reste est encore dans les livres.',
-  sc:['Chiffre d\'affaires','Amendes','Score'],more:'Continuer à jouer',again:'Recommencer',
+  sc:['Chiffre d\'affaires','Amendes','Score'],shareH:'Partagez votre score',shareNat:'Partager',shareCopy:'Copier le lien',shareMail:'E-mail',shareFin:'Soixante-dix ans de comptabilité TVA en dix minutes : {e} de chiffre d\'affaires, {f} d\'amendes. Combien d\'erreurs laissez-vous dans les livres ?',shareBk:'J\'ai gardé mon agent IA, refusé Heimdall et fait faillite en {y}. Faites-vous mieux ?',more:'Continuer à jouer',again:'Recommencer',
   note:'Tous les chiffres de ce jeu sont fictifs.',reset:'Recommencer',sure:'Sûr ? Touchez encore.',sndOn:'Son activé',sndOff:'Son coupé',musOn:'Musique activée',musOff:'Musique coupée',scene:'Un bureau comptable. Touchez pour taper.'}
 };
 
@@ -1106,6 +1122,7 @@ function openModal(){
   }else if(s.phase==='bankrupt'){
     h=`<p class="kick">${tpl(L.bkK,{y:Math.floor(year())})}</p><h2>${L.bkH}</h2><p>${tpl(L.bkP,{a:L.agents[s.agent][0],n:fmt(s.caught6||0)})}</p>
       <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div class="r"><b>${money(s.hours)}</b><span>${L.bkCash}</span></div></div>
+      ${shareBlock(tpl(L.shareBk,{y:Math.floor(year())}))}
       <div class="row">${snap6?`<button class="btn" data-act="retry6">${L.bkRetry}</button>`:''}<button class="btn ghost" data-act="again">${L.again}</button></div>`;
   }else if(s.phase==='finale'){
     const why=['some','some','no','no','q','art'];let rows='';
@@ -1115,6 +1132,7 @@ function openModal(){
       <table class="fin"><thead><tr><th>${L.finC[0]}</th><th>${L.finC[1]}</th><th>${L.finC[2]}</th><th>${L.finC[3]}</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div><b>${money(s.earned-s.fines)}</b><span>${L.sc[2]}</span></div></div>
       <p class="brand">${L.brand}</p><p class="small">vatmiraal.be · ${L.note}</p>
+      ${shareBlock(tpl(L.shareFin,{e:money(s.earned),f:money(s.fines)}))}
       <div class="row"><button class="btn" data-act="more">${L.more}</button><button class="btn ghost" data-act="again">${L.again}</button></div>`;
   }else if(s.phase==='shop'&&s.era===4){
     h=`<p class="kick">${L.shop5K}</p><h2>${L.shop5H}</h2><p>${tpl(L.shopP,{h:money(s.hours)})}</p>
@@ -1145,7 +1163,7 @@ function openModal(){
   sh.querySelectorAll('[data-erp]').forEach(b=>b.onclick=()=>pickErp(b.dataset.erp));
   sh.querySelectorAll('[data-agent]').forEach(b=>b.onclick=()=>pickAgent(b.dataset.agent));
   sh.querySelectorAll('[data-heim]').forEach(b=>b.onclick=()=>b.dataset.heim==='1'?pickHeim():pickNoHeim());
-  sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act));
+  sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act,b));
   const f=sh.querySelector('button:not([disabled])');if(f)setTimeout(()=>f.focus(),50);
 }
 function doReview(i){
@@ -1156,7 +1174,19 @@ function doReview(i){
   const found=pick.reduce((a,j)=>a+(fl[j]!=='0'?1:0),0),heavy=pick.reduce((a,j)=>a+(fl[j]==='A'?1:0),0),fw=found+heavy*(HEAVY-1);
   s.foundE[s.era]=found;s.fines+=fw*A.fine;s.hours=Math.max(0,s.hours-fw*A.fine);s.rev={stage:'res',n,found,heavy,fw,lunch:i};snd(found?'warn':'ding');openModal();save();
 }
-function act(a){
+/* sharing: the link always points to the game on vatmiraal.be, in the player's language */
+const SHARE_URL='https://vatmiraal.be/heimdall/game/index.html';
+let shareMsg='';
+function shareBlock(msg){shareMsg=msg;const u=SHARE_URL+'?lang='+s.lang,full=msg+' '+u,e=encodeURIComponent;
+  const links=[['LinkedIn','https://www.linkedin.com/feed/?shareActive=true&text='+e(full)],['WhatsApp','https://wa.me/?text='+e(full)],['Bluesky','https://bsky.app/intent/compose?text='+e(full)],['X','https://x.com/intent/post?text='+e(msg)+'&url='+e(u)],[L.shareMail,'mailto:?subject='+e(document.title)+'&body='+e(msg+'\n\n'+u)]];
+  return`<div class="share"><p class="kick">${L.shareH}</p><div class="sh">${navigator.share?`<button class="nat" data-act="shareNat">${L.shareNat}</button>`:''}${links.map(([n,h])=>`<a href="${h}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}<button data-act="shareCopy">${L.shareCopy}</button></div></div>`}
+function shareUrl(){return SHARE_URL+'?lang='+s.lang}
+async function shareCopy(btn){const txt=shareMsg+' '+shareUrl();let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(e){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(_){}ta.remove()}
+  if(ok&&btn){btn.textContent='✓ '+L.shareCopy;setTimeout(()=>{btn.textContent=L.shareCopy},1800)}}
+function act(a,btn){
+  if(a==='shareNat'){navigator.share({title:document.title,text:shareMsg,url:shareUrl()}).catch(()=>{});return}
+  if(a==='shareCopy'){shareCopy(btn);return}
   if(a==='next'){if(s.era<6){s.phase='shop'}else{s.phase='soon'}openModal();save()}
   else if(a==='retry6'){retry6()}
   else if(a==='more'){s.phase='free';$('modal').classList.remove('show');Music.duck(false);save()}
