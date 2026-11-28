@@ -1481,7 +1481,7 @@
 		margin-bottom: 6px;
 	}
 	.vg .wrap {
-		padding-bottom: 76px;
+		padding-bottom: calc(66px + max(10px, env(safe-area-inset-bottom)));
 	}
 	.vg.shopOpen #upsCard {
 		top: auto;
@@ -1507,6 +1507,10 @@
 		min-height: 50px;
 		padding: 0 16px;
 		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+	}
+	/* past the foot of the game: the bar stays there and scrolls away with it (Game.svelte) */
+	.vg.docked #shopBar {
+		position: absolute;
 	}
 	.vg .ups {
 		display: flex;
@@ -1694,4 +1698,13 @@
 .vg .tl .tick {
 	fill: var(--faint);
 	font-size: 11px;
+}
+/* marks the foot of the game for the phone invest bar (Game.svelte) */
+.vg .dockMark {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 1px;
+	pointer-events: none;
 }

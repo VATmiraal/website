@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * The game "Van typmachine tot Heimdall". The markup below is the game's fixed skeleton;
-	 * engine.js fills and drives it (canvas, panels, modals) and is started on mount only,
+	 * engine.ts fills and drives it (canvas, panels, modals) and is started on mount only,
 	 * because it needs the browser (canvas, audio, localStorage).
 	 */
 	import { onMount } from 'svelte';
@@ -21,6 +21,10 @@
 	let root: HTMLDivElement | undefined = $state();
 	const view = createView();
 	let game: IGameApi | undefined = $state();
+	let dockMark: HTMLDivElement | undefined = $state();
+	// Phones: the invest bar floats at the bottom of the screen while the game fills it, and docks
+	// at the foot of the game once you scroll past it, so it never floats over the site footer.
+	let docked = $state(false);
 
 	// On phones the whole game fits one screen: the site header gets slimmer on this page only.
 	onMount(() => {
@@ -36,6 +40,15 @@
 			mq.removeEventListener('change', apply);
 			html.style.removeProperty('--header-height');
 		};
+	});
+
+	onMount(() => {
+		if (!dockMark) return;
+		const io = new IntersectionObserver(([e]) => {
+			docked = e.isIntersecting || e.boundingClientRect.top < 0;
+		});
+		io.observe(dockMark);
+		return () => io.disconnect();
 	});
 
 	onMount(() => {
@@ -59,7 +72,7 @@
 	afterNavigate(() => game?.setLang(page.data.lang));
 </script>
 
-<div class="vg" bind:this={root}>
+<div class="vg" class:docked bind:this={root}>
 	<GameBar {view} api={game} />
 	<main class="wrap">
 		<div class="stage">
@@ -81,4 +94,5 @@
 	</main>
 	<Modal {view} api={game} />
 	<Floats {view} />
+	<div class="dockMark" bind:this={dockMark} aria-hidden="true"></div>
 </div>
