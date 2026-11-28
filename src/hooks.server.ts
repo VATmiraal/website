@@ -15,6 +15,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// event.url still carries the /en|/nl|/fr prefix here (reroute only affects routing).
 	const { locale, rest } = splitLocale(event.url.pathname);
 
+	// The game used to be a static file; links to it are out there (LinkedIn, WhatsApp).
+	if (!locale && (rest === '/heimdall/game/index.html' || rest === '/heimdall/game/')) {
+		const q = event.url.searchParams.get('lang');
+		const chosen: Locale = isLocale(q)
+			? q
+			: fromAcceptLanguage(event.request.headers.get('accept-language'));
+		return new Response(null, {
+			status: 301,
+			headers: { location: localeHref('/heimdall/game', chosen), vary: VARY }
+		});
+	}
+
 	if (!locale) {
 		// Non-localized endpoints and static files keep their path.
 		if (

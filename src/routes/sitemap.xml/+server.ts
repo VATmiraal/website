@@ -12,6 +12,7 @@ const PATHS = [
 	'/engine/buy',
 	'/heimdall',
 	'/heimdall/pilot',
+	'/heimdall/game',
 	'/team',
 	'/custom_solutions',
 	'/roadmap',

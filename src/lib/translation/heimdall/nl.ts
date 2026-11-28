@@ -5,6 +5,7 @@ export const messages = {
 		sub: 'Boekhouden op uitzondering: het routinewerk geautomatiseerd, enkel de complexe gevallen voor jou. Heimdall komt eraan.',
 		notify: 'Schrijf me in voor een pilotlicentie →',
 		back: '← Terug naar home',
+		gameName: 'Van typmachine tot Heimdall',
 		gameTitle: 'Zeventig jaar btw-boekhouding in tien minuten',
 		gameSub: 'Van de typmachine tot Heimdall: speel ons pixelspel en merk zelf waar het misloopt.',
 		gameCta: 'Speel het spel',
