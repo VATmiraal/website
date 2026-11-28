@@ -29,6 +29,8 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+/* footer at the foot of the page, also when the game is shorter than the screen */
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}main.wrap{flex:1 0 auto;width:100%;box-sizing:border-box}.sfoot{flex-shrink:0}
 button{font:inherit;color:inherit}
 /* header and footer follow vatmiraal.be: logo home, Team, language pill, LinkedIn, Contact */
 .top{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;height:5.5rem;padding:0 2.5%;box-sizing:border-box;background:rgba(248,248,246,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
