@@ -35,7 +35,7 @@
 
 	onMount(() => {
 		let cancelled = false;
-		import('./engine.js').then(({ createGame }) => {
+		import('./engine').then(({ createGame }) => {
 			if (cancelled || !root) return;
 			game = createGame(root, {
 				lang: page.data.lang,

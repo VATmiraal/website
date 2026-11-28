@@ -1,19 +1,180 @@
-/* eslint-disable */
-// @ts-nocheck
 /*
  * "Van typmachine tot Heimdall": the game engine. Ported from the single-file game.
  * createGame(root, { lang, test }) runs the game inside root (the markup of Game.svelte)
  * and returns { setLang, destroy }. Everything global it touches (window listeners,
  * the animation loop, timers, audio, body overflow, window.G) is undone by destroy().
  */
-export function createGame(ROOT, OPTS = {}) {
+type Lang = 'nl' | 'en' | 'fr';
+type ITodo = [number, number];
+type ICard = [number, string, string, string, number];
+interface IUp {
+	id: string;
+	lab?: string;
+	cost: (n: number) => number;
+	max: number;
+	need?: (s: IState) => boolean | number;
+}
+interface IHeimPose {
+	face: string;
+	pose: string;
+	fr: number;
+	blink: boolean;
+}
+interface IRev {
+	stage: 'ask' | 'res';
+	n: number;
+	found: number;
+	heavy: number;
+	fw: number;
+	lunch: number;
+}
+/** What the last choice was, so the panel can show the verdict for a moment. */
+interface ILastPick {
+	t: number;
+	res?: string;
+	c?: string | number;
+	ok?: boolean;
+	right?: string;
+	sup?: string;
+	card?: ICard;
+}
+interface IEv {
+	k: string;
+	t: number;
+}
+/** The whole game state; saved as JSON in localStorage. */
+interface IState {
+	v: number;
+	lang: Lang;
+	snd: boolean;
+	mus: boolean;
+	started: boolean;
+	era: number;
+	phase: string;
+	t: number;
+	te: number;
+	done: number;
+	hours: number;
+	earned: number;
+	fines: number;
+	tray: number;
+	trayF: number;
+	keys: number;
+	cli0: number;
+	up: Record<string, number>;
+	heim: boolean;
+	h26: boolean;
+	t26: boolean;
+	autoN: number;
+	todo: ITodo[];
+	wait: ITodo[];
+	hc: { ok: number; x: number; q: number; e?: number };
+	p26: boolean;
+	e28: boolean;
+	v28: boolean;
+	foundE: Record<number, number>;
+	ev: IEv | null;
+	evT: number;
+	ev1: boolean;
+	brxEv: boolean;
+	ukStale: number;
+	agent: string | null;
+	h5: Record<string, number>;
+	maskOn: boolean;
+	maskStale: number;
+	recent: ICard[];
+	card: ICard | null;
+	checked: number;
+	m20: boolean;
+	m22: boolean;
+	v22: boolean;
+	b24: boolean;
+	v25: boolean;
+	erp: string | null;
+	rules: Record<string, string>;
+	ruleOrd: string[] | null;
+	e06: boolean;
+	exq: number;
+	svc: boolean;
+	e13: boolean;
+	e02: boolean;
+	nextCat: string;
+	pkg: string | null;
+	next: string;
+	nextI: number;
+	eu: boolean;
+	euro: boolean;
+	y2kW: boolean;
+	risk: Record<number, number>;
+	tr: Record<number, [number, number][]>;
+	bl: Record<number, [number, string][]>;
+	errs: Record<number, string>;
+	audTy: string;
+	vat: boolean;
+	v69: boolean;
+	r78: boolean;
+	badFills: number;
+	sheet: string | null;
+	rateI: number;
+	stale: boolean;
+	floppy: number;
+	swapping: number;
+	lastProg: number;
+	rev: IRev | null;
+	audB?: number;
+	bought?: number;
+	caught6?: number;
+	esc6?: number;
+	fin6?: { n: number; f: number };
+	nBad?: number;
+	nFills?: number;
+}
+interface IEra {
+	dur: number;
+	cpi: number;
+	per: number;
+	y0: number;
+	yrs: number;
+	ups: IUp[];
+}
+interface IKit {
+	up: Record<string, number>;
+	sheet?: string;
+	pkg?: string;
+	erp?: string;
+	agent?: string;
+	cli0: number;
+	hours: number;
+	earned: number;
+}
+/** A table looked up by a key that is only known at run time. */
+const rec = <T>(o: Record<string, T>) => o;
+const isLang = (l: unknown): l is Lang => l === 'nl' || l === 'en' || l === 'fr';
+/** The copy, with every nested table open to lookups by a run-time key. */
+type Loose<T> = T extends string
+	? string
+	: T extends readonly unknown[]
+		? T
+		: T extends object
+			? { [K in keyof T]: Loose<T[K]> } & { [k: string]: Loose<T[keyof T]> }
+			: T;
+interface IGameOptions {
+	lang?: string;
+	test?: boolean;
+}
+
+export function createGame(ROOT: HTMLElement, OPTS: IGameOptions = {}) {
 	const ac = new AbortController();
 	let dead = false,
 		raf = 0;
-	const addEventListener = (t, f, o) =>
-		window.addEventListener(t, f, { ...(typeof o === 'object' ? o : {}), signal: ac.signal });
-	const docOn = (t, f) => document.addEventListener(t, f, { signal: ac.signal });
-	const setTimeout = (f, ms) =>
+	const addEventListener = <K extends keyof WindowEventMap>(
+		t: K,
+		f: (e: WindowEventMap[K]) => void,
+		o?: AddEventListenerOptions | boolean
+	) => window.addEventListener(t, f, { ...(typeof o === 'object' ? o : {}), signal: ac.signal });
+	const docOn = <K extends keyof DocumentEventMap>(t: K, f: (e: DocumentEventMap[K]) => void) =>
+		document.addEventListener(t, f, { signal: ac.signal });
+	const setTimeout = (f: () => void, ms?: number) =>
 		window.setTimeout(() => {
 			if (!dead) f();
 		}, ms);
@@ -2191,13 +2352,13 @@ export function createGame(ROOT, OPTS = {}) {
    (fewer clients, same inflow). VOLS: from the ERP on, each client's volume grows again by this factor and each invoice is worth
    that much less. Exceptions, dossier events, advice and to-dos keep their absolute size */
 	const CS = 4,
-		VOLS = { 4: 5, 5: 10, 6: 30 },
-		VOL = (e) => VOLS[e ?? s.era] || 1;
+		VOLS: Record<number, number> = { 4: 5, 5: 10, 6: 30 },
+		VOL = (e?: number) => VOLS[e ?? s.era] || 1;
 	const FIXC = 10,
 		RETAINER = 0.04 * CS;
 	/* every era the audit weighs more: bigger sample, bigger fine, pricier lunch */
 	/* the sample grows with the work: 5% of the era's invoices in era 1, 10% in era 2, and so on (at least 10) */
-	const AUDIT = (e, ty) => {
+	const AUDIT = (e: number, ty: string) => {
 		const n = (s.errs[e] || '').length,
 			base = Math.max(10, Math.round(n * Math.min(0.1, 0.05 * e)));
 		/* from era 5 the volumes are so large that a fixed fine stops mattering: the fine follows what an invoice is worth */
@@ -2226,7 +2387,7 @@ export function createGame(ROOT, OPTS = {}) {
 		return a;
 	};
 	/* who comes to audit: the young ones become more common as the years go by */
-	const AUD_ODDS = {
+	const AUD_ODDS: Record<number, [string, number][]> = {
 		1: [
 			['veteran', 0.5],
 			['gourmand', 0.3],
@@ -2246,12 +2407,12 @@ export function createGame(ROOT, OPTS = {}) {
 		}
 		return 'veteran';
 	}
-	const SHEETS = {
+	const SHEETS = rec({
 		visi: { price: 20, keys: 4, rows: 10, risk: 0.07, cd: 5, swap: true, macro: false },
 		lotto: { price: 45, keys: 3, rows: 20, risk: 0.12, cd: 4, swap: false, macro: true },
 		exsel: { price: 75, keys: 3, rows: 30, risk: 0.1, cd: 3, swap: false, macro: true }
-	};
-	const ERA = {
+	});
+	const ERA: Record<number, IEra> = {
 		1: {
 			dur: 90,
 			cpi: 7 * CS,
@@ -2259,10 +2420,10 @@ export function createGame(ROOT, OPTS = {}) {
 			y0: 1960,
 			yrs: 20,
 			ups: [
-				{ id: 'clerk', cost: (n) => Math.round(10 * Math.pow(1.8, n)), max: 4 },
+				{ id: 'clerk', cost: (n: number) => Math.round(10 * Math.pow(1.8, n)), max: 4 },
 				{ id: 'calc', cost: () => 18, max: 1 },
 				{ id: 'arch', cost: () => 35, max: 1 },
-				{ id: 'spec', cost: () => 30, max: 1, need: (s) => s.v69 || s.vat },
+				{ id: 'spec', cost: () => 30, max: 1, need: (s: IState) => s.v69 || s.vat },
 				{ id: 'elec', cost: () => 50, max: 1 }
 			]
 		},
@@ -2273,14 +2434,14 @@ export function createGame(ROOT, OPTS = {}) {
 			y0: 1980,
 			yrs: 10,
 			ups: [
-				{ id: 'ads2', cost: (n) => Math.round(90 * Math.pow(1.45, n)), max: 15 },
+				{ id: 'ads2', cost: (n: number) => Math.round(90 * Math.pow(1.45, n)), max: 15 },
 				{ id: 'mem', cost: () => 180, max: 1 },
 				{ id: 'printer', cost: () => 200, max: 1 },
-				{ id: 'staff', cost: (n) => Math.round(150 * Math.pow(1.6, n)), max: 2 },
+				{ id: 'staff', cost: (n: number) => Math.round(150 * Math.pow(1.6, n)), max: 2 },
 				{ id: 'pcs', cost: () => 275, max: 1 },
-				{ id: 'disk', cost: () => 150, max: 1, need: (s) => SHEETS[s.sheet].swap },
-				{ id: 'cell', cost: () => 200, max: 1, need: (s) => !s.up.spec },
-				{ id: 'macro', cost: () => 450, max: 1, need: (s) => SHEETS[s.sheet].macro },
+				{ id: 'disk', cost: () => 150, max: 1, need: (s: IState) => SHEETS[s.sheet!].swap },
+				{ id: 'cell', cost: () => 200, max: 1, need: (s: IState) => !s.up.spec },
+				{ id: 'macro', cost: () => 450, max: 1, need: (s: IState) => SHEETS[s.sheet!].macro },
 				{ id: 'eyes', cost: () => 120, max: 1 },
 				{ id: 'spec', lab: 'specL', cost: () => 600, max: 1 }
 			]
@@ -2292,14 +2453,14 @@ export function createGame(ROOT, OPTS = {}) {
 			y0: 1990,
 			yrs: 10,
 			ups: [
-				{ id: 'ads3', cost: (n) => Math.round(350 * Math.pow(1.45, n)), max: 15 },
+				{ id: 'ads3', cost: (n: number) => Math.round(350 * Math.pow(1.45, n)), max: 15 },
 				{ id: 'keys', cost: () => 400, max: 1 },
 				{ id: 'fiche', cost: () => 500, max: 1 },
 				{ id: 'net', cost: () => 650, max: 1 },
 				{ id: 'pent', cost: () => 800, max: 1 },
-				{ id: 'eumod', cost: () => 400, max: 1, need: (s) => s.eu },
-				{ id: 'maint', cost: () => 600, max: 1, need: (s) => !s.up.spec && year() >= 1995 },
-				{ id: 'y2k', cost: () => 500, max: 1, need: (s) => year() >= 1997 },
+				{ id: 'eumod', cost: () => 400, max: 1, need: (s: IState) => s.eu },
+				{ id: 'maint', cost: () => 600, max: 1, need: (s: IState) => !s.up.spec && year() >= 1995 },
+				{ id: 'y2k', cost: () => 500, max: 1, need: () => year() >= 1997 },
 				{ id: 'spec', lab: 'specL', cost: () => 2000, max: 1 }
 			]
 		},
@@ -2310,21 +2471,21 @@ export function createGame(ROOT, OPTS = {}) {
 			y0: 2026,
 			yrs: 4.5,
 			ups: [
-				{ id: 'ads6', cost: (n) => Math.round(16000 * Math.pow(1.45, n)), max: 15 },
+				{ id: 'ads6', cost: (n: number) => Math.round(16000 * Math.pow(1.45, n)), max: 15 },
 				{
 					id: 'cap',
-					cost: (n) => Math.round(16000 * Math.pow(2.2, n)),
+					cost: (n: number) => Math.round(16000 * Math.pow(2.2, n)),
 					max: Infinity,
-					need: (s) => s.heim
+					need: (s: IState) => s.heim
 				},
-				{ id: 'ctrl', cost: () => 8000, max: 1, need: (s) => s.heim },
-				{ id: 'crit', cost: () => 12000, max: 1, need: (s) => s.heim && year() >= 2026.5 },
-				{ id: 'mail', cost: () => 20000, max: 1, need: (s) => s.heim && year() >= 2027.5 },
-				{ id: 'app', cost: () => 20000, max: 1, need: (s) => s.heim && year() >= 2028.5 },
-				{ id: 'reader', cost: () => 32000, max: 1, need: (s) => s.heim },
-				{ id: 'prompt', cost: () => 8000, max: 1, need: (s) => !s.heim },
-				{ id: 'rag', cost: () => 12000, max: 1, need: (s) => !s.heim },
-				{ id: 'revs', cost: () => 6000, max: 1, need: (s) => !s.heim },
+				{ id: 'ctrl', cost: () => 8000, max: 1, need: (s: IState) => s.heim },
+				{ id: 'crit', cost: () => 12000, max: 1, need: (s: IState) => s.heim && year() >= 2026.5 },
+				{ id: 'mail', cost: () => 20000, max: 1, need: (s: IState) => s.heim && year() >= 2027.5 },
+				{ id: 'app', cost: () => 20000, max: 1, need: (s: IState) => s.heim && year() >= 2028.5 },
+				{ id: 'reader', cost: () => 32000, max: 1, need: (s: IState) => s.heim },
+				{ id: 'prompt', cost: () => 8000, max: 1, need: (s: IState) => !s.heim },
+				{ id: 'rag', cost: () => 12000, max: 1, need: (s: IState) => !s.heim },
+				{ id: 'revs', cost: () => 6000, max: 1, need: (s: IState) => !s.heim },
 				{ id: 'peppol', cost: () => 10000, max: 1 }
 			]
 		},
@@ -2335,13 +2496,13 @@ export function createGame(ROOT, OPTS = {}) {
 			y0: 2020,
 			yrs: 6,
 			ups: [
-				{ id: 'ads5', cost: (n) => Math.round(1500 * Math.pow(1.45, n)), max: 15 },
-				{ id: 'agents', cost: (n) => Math.round(1500 * Math.pow(2, n)), max: 3 },
+				{ id: 'ads5', cost: (n: number) => Math.round(1500 * Math.pow(1.45, n)), max: 15 },
+				{ id: 'agents', cost: (n: number) => Math.round(1500 * Math.pow(2, n)), max: 3 },
 				{ id: 'revs', cost: () => 1500, max: 1 },
 				{ id: 'prompt', cost: () => 2000, max: 1 },
 				{ id: 'model', cost: () => 4000, max: 1 },
-				{ id: 'rag', cost: () => 3000, max: 1, need: (s) => year() >= 2023 },
-				{ id: 'peppol', cost: () => 2500, max: 1, need: (s) => year() >= 2024.1 },
+				{ id: 'rag', cost: () => 3000, max: 1, need: () => year() >= 2023 },
+				{ id: 'peppol', cost: () => 2500, max: 1, need: () => year() >= 2024.1 },
 				{ id: 'spec', lab: 'specL', cost: () => 10000, max: 1 }
 			]
 		},
@@ -2352,12 +2513,12 @@ export function createGame(ROOT, OPTS = {}) {
 			y0: 2000,
 			yrs: 20,
 			ups: [
-				{ id: 'ads4', cost: (n) => Math.round(500 * Math.pow(1.45, n)), max: 15 },
+				{ id: 'ads4', cost: (n: number) => Math.round(500 * Math.pow(1.45, n)), max: 15 },
 				{ id: 'feed', cost: () => 600, max: 1 },
 				{ id: 'ocr', cost: () => 1200, max: 1 },
-				{ id: 'valid', cost: () => 600, max: 1, need: (s) => s.up.ocr },
-				{ id: 'cloud', cost: () => 1600, max: 1, need: (s) => year() >= 2008 },
-				{ id: 'einv', cost: () => 2200, max: 1, need: (s) => year() >= 2013 },
+				{ id: 'valid', cost: () => 600, max: 1, need: (s: IState) => s.up.ocr },
+				{ id: 'cloud', cost: () => 1600, max: 1, need: () => year() >= 2008 },
+				{ id: 'einv', cost: () => 2200, max: 1, need: () => year() >= 2013 },
 				{ id: 'spec', lab: 'specL', cost: () => 5000, max: 1 }
 			]
 		}
@@ -2368,22 +2529,22 @@ export function createGame(ROOT, OPTS = {}) {
 	];
 	const RATES3 = [{ at: 1996, a: '20,5', b: 21, d: 'd96' }];
 	/* era 3 packages (affectionate parodies) */
-	const PKGS = {
+	const PKGS = rec({
 		winb: { price: 150, batch: 25, err: 0.08, cd: 4 },
 		sage: { price: 300, batch: 30, err: 0.04, cd: 4 },
 		octo: { price: 250, batch: 50, err: 0.1, cd: 5 },
 		exact: { price: 400, batch: 40, err: 0.04, cd: 3 }
-	};
-	const pkgBatch = () => Math.round(PKGS[s.pkg].batch * (s.up.pent ? 2 : 1));
-	const sheetRows = () => SHEETS[s.sheet].rows * (s.up.mem ? 2 : 1);
+	});
+	const pkgBatch = () => Math.round(PKGS[s.pkg!].batch * (s.up.pent ? 2 : 1));
+	const sheetRows = () => SHEETS[s.sheet!].rows * (s.up.mem ? 2 : 1);
 	const fillMax = () => (s.era === 3 ? pkgBatch() : sheetRows());
 	/* era 4: ERPs (affectionate parodies), supplier groups and their correct codes */
-	const ERPS = {
+	const ERPS = rec({
 		oddoo: { price: 150, auto: 6, exc: 0.15, ruleCost: 0 },
 		onlijn: { price: 400, auto: 9, exc: 0.1, ruleCost: 0 },
 		sapp: { price: 800, auto: 14, exc: 0.06, ruleCost: 120 }
-	};
-	const RIGHT = { be: 'n', food: 'v', eu: 'eu', svc: 'rc' };
+	});
+	const RIGHT = rec({ be: 'n', food: 'v', eu: 'eu', svc: 'rc' });
 	/* era 6: Heimdall. Every invoice passes the gate: klopt, klopt niet (with the legal reason), or a fact is missing.
    Case types: x = supplier invoice wrong (credit note), p = booking proposal wrong (adjust), q = fact missing (ask the client) */
 	const CASES = ['x', 'x', 'x', 'x', 'p', 'p', 'q', 'q', 'q', 'p', 'e', 'e', 'x', 'p', 'x'];
@@ -2393,7 +2554,7 @@ export function createGame(ROOT, OPTS = {}) {
 	const VOL6 = VOLS[6];
 	const heimRate = () =>
 		40 * VOL6 * (1 + s.up.cap) * (s.up.peppol ? 1.25 : 1) * (s.up.reader ? 1.5 : 1);
-	const WAIT = { x: 8, q: 5, p: 0 };
+	const WAIT = rec({ x: 8, q: 5, p: 0 });
 	const ADV = 4; // a handled to-do earns the booking plus four times its value in advice
 	function bookAdvice() {
 		book('0', true);
@@ -2443,9 +2604,9 @@ export function createGame(ROOT, OPTS = {}) {
 		s.todo.push([c, s.te]);
 	}
 	/* the player keeps the to-do on top: clerks take from the back, and the top one only once it has waited 8 s */
-	let tdTop = null,
+	let tdTop: ITodo | null = null,
 		tdTopT = 0;
-	function handleTodo(byClerk) {
+	function handleTodo(byClerk?: boolean) {
 		const t = byClerk
 			? s.todo.length > 1
 				? s.todo.pop()
@@ -2481,8 +2642,8 @@ export function createGame(ROOT, OPTS = {}) {
 		snd('warn');
 		arm = 1;
 	}
-	const VIZ = [];
-	function viz(k) {
+	const VIZ: { x: number; k: number; t: number }[] = [];
+	function viz(k: number) {
 		if (VIZ.length < 14 && Math.random() < Math.min(1, 2.2 / Math.max(1, heimRate())))
 			VIZ.push({ x: 30, k, t: 0 });
 	}
@@ -2490,7 +2651,7 @@ export function createGame(ROOT, OPTS = {}) {
 	const EVK = ['rev', 'pro'],
 		EVADV5 = 5,
 		EVADV6 = 20;
-	function bookEvent(m) {
+	function bookEvent(m: number) {
 		const a = m * hoursPer() * VOL();
 		s.hours += a;
 		s.earned += a;
@@ -2499,7 +2660,7 @@ export function createGame(ROOT, OPTS = {}) {
 		s.errs[s.era] += 'A'.repeat(s.era === 5 ? VOL() : 1);
 		if (s.era === 6 && !s.heim && s.e28) fineLive(HEAVY, true);
 	}
-	function evTick(dt) {
+	function evTick(dt: number) {
 		if (s.phase !== 'play') return;
 		s.evT = (s.evT ?? 10) - dt;
 		if (s.ev && s.te - s.ev.t > 14) {
@@ -2535,11 +2696,11 @@ export function createGame(ROOT, OPTS = {}) {
 			banner('ev1');
 		}
 	}
-	let lastEv = null;
+	let lastEv: { res: string; k: string; t: number } | null = null;
 	/* key hints only where there is a keyboard */
 	const HASKEYS = matchMedia('(hover: hover) and (pointer: fine)').matches;
 	/* desktop and laptop: each button shows its key as a small keycap */
-	function setK(el, txt, k) {
+	function setK(el: HTMLElement, txt: string, k: string) {
 		const sig = txt + '|' + (HASKEYS ? k : '');
 		if (el.dataset.k === sig) return;
 		el.dataset.k = sig;
@@ -2552,7 +2713,7 @@ export function createGame(ROOT, OPTS = {}) {
 		}
 	}
 	if (HASKEYS) ROOT.classList.add('haskeys');
-	function judgeEv(saysOk) {
+	function judgeEv(saysOk: boolean) {
 		const e = s.ev;
 		if (!e || s.phase !== 'play') return;
 		if (saysOk) {
@@ -2569,23 +2730,23 @@ export function createGame(ROOT, OPTS = {}) {
 		arm = 1;
 	}
 	/* era 5: AI agents (affectionate parodies). h = how often the agent is confidently wrong */
-	const AGENTS = {
+	const AGENTS = rec({
 		gem: { price: 800, auto: 20, h: 0.04 },
 		copi: { price: 2500, auto: 30, h: 0.025 },
 		chat: { price: 4000, auto: 45, h: 0.05 }
-	};
+	});
 	/* about 4% of invoices need more than a rate: partial or mixed deduction, triangulation, an exempt client.
    The agent always gets these wrong, with full confidence, and they weigh three times in a fine */
-	const HARD = {
+	const HARD = rec({
 		car: ['d50', 'd100'],
 		mix: ['pro', 'd100'],
 		abc: ['abc', 'eu'],
 		exm: ['none', 'd100']
-	};
+	});
 	const HEAVY = 3,
-		errW = (ch) => (ch === 'A' ? HEAVY : 1);
-	const CATW5 = { be: 0.5, food: 1, eu: 1.5, svc: 2, mask: 1 };
-	const right5 = (cat) =>
+		errW = (ch: string) => (ch === 'A' ? HEAVY : 1);
+	const CATW5 = rec({ be: 0.5, food: 1, eu: 1.5, svc: 2, mask: 1 });
+	const right5 = (cat: string) =>
 		cat === 'hotel'
 			? 'h6'
 			: cat === 'pdf'
@@ -2620,11 +2781,11 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 	const autoRate5 = () =>
 		VOL() *
-		AGENTS[s.agent].auto *
+		AGENTS[s.agent!].auto *
 		(1 + s.up.agents) *
 		(s.up.model ? 2 : 1) *
 		(s.up.peppol ? 1.25 : 1);
-	function hEff(cat) {
+	function hEff(cat: string) {
 		if (HARD[cat]) return 1;
 		return (
 			Math.max(s.era === 6 ? 0.015 : 0, s.h5[cat]) *
@@ -2658,7 +2819,7 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 	/* without Heimdall, from 2028 the tax authority sees every invoice: every confident error is fined at once, and repeat infringements weigh heavier */
 	let fineFx = 0;
-	function fineLive(w, abs) {
+	function fineLive(w: number, abs?: boolean) {
 		const n = s.esc6 || 0;
 		const k = abs ? 1 : VOL6;
 		const f = Math.round((AUDIT(6, 'veteran').fine / k) * (1 + n / (3 * VOL6)) * (w || 1));
@@ -2679,7 +2840,7 @@ export function createGame(ROOT, OPTS = {}) {
 			save();
 		}
 	}
-	function setErr5(idx, ch) {
+	function setErr5(idx: number, ch: string) {
 		const e = s.errs[s.era];
 		if (idx < e.length) s.errs[s.era] = e.slice(0, idx) + ch + e.slice(idx + 1);
 	}
@@ -2689,7 +2850,7 @@ export function createGame(ROOT, OPTS = {}) {
 			: null;
 	}
 	/* the player (or a trained clerk) judges one booking: catch an error and the agent learns; flag a correct one and it takes over your mistake */
-	function judge(saysOk, byClerk) {
+	function judge(saysOk: boolean, byClerk?: boolean) {
 		const c = s.card;
 		if (!c) return;
 		const [idx, cat, code, right] = c;
@@ -2726,7 +2887,7 @@ export function createGame(ROOT, OPTS = {}) {
 		}
 		s.checked = (s.checked || 0) + 1;
 		if (!byClerk) {
-			lastPick = { res, card: c.slice(), t: performance.now() };
+			lastPick = { res, card: c.slice() as ICard, t: performance.now() };
 			snd(res === 'catch' || res === 'catchA' || res === 'ok' ? 'key' : 'warn');
 			arm = 1;
 		}
@@ -2754,7 +2915,7 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 	const autoRate = () =>
 		VOL() *
-		ERPS[s.erp].auto *
+		ERPS[s.erp!].auto *
 		(s.up.feed ? 2 : 1) *
 		(s.up.ocr ? 2 : 1) *
 		(s.up.cloud ? 1.5 : 1) *
@@ -2767,7 +2928,7 @@ export function createGame(ROOT, OPTS = {}) {
 	const E = () => ERA[s.era];
 	const year = () => E().y0 + Math.min(1, s.te / E().dur) * E().yrs; // every era lasts a fixed time; the calendar runs with it
 	const left = () => Math.max(0, E().dur - s.te);
-	const mmss = (x) =>
+	const mmss = (x: number) =>
 		Math.floor(x / 60) +
 		':' +
 		String(Math.ceil(x % 60) === 60 ? 0 : Math.floor(x % 60)).padStart(2, '0');
@@ -2779,7 +2940,7 @@ export function createGame(ROOT, OPTS = {}) {
 		if (s.era === 3) return 1;
 		if (s.era === 1)
 			return 6 - (s.up.calc ? 2 : 0) - (s.up.elec ? 1 : 0) + (s.vat && !s.up.spec ? 1 : 0);
-		return SHEETS[s.sheet].keys;
+		return SHEETS[s.sheet!].keys;
 	}
 	function clerks() {
 		return s.era === 1 ? s.up.clerk : s.up.clerk + s.up.staff + (s.era >= 3 ? s.up.staff3 : 0);
@@ -2827,7 +2988,7 @@ export function createGame(ROOT, OPTS = {}) {
 		return p;
 	}
 	/* era 3: the VAT code decides. c = wrong code, r = outdated rate. type = the invoice's real kind */
-	function errFor3(src, type) {
+	function errFor3(src: string, type: string) {
 		const eyes = s.up.eyes ? 0.5 : 1;
 		if (type === 'n' && s.stale && Math.random() < 0.9) return 'r';
 		let p = 0;
@@ -2845,10 +3006,10 @@ export function createGame(ROOT, OPTS = {}) {
 								: 0.3
 							: 0.7;
 		else if (src !== 'hand')
-			p = type === 'eu' && !s.up.eumod ? 0.8 : PKGS[s.pkg].err * (s.up.fiche ? 0.2 : 1);
+			p = type === 'eu' && !s.up.eumod ? 0.8 : PKGS[s.pkg!].err * (s.up.fiche ? 0.2 : 1);
 		return Math.random() < p * eyes ? 'c' : Math.random() < 0.002 ? 't' : '0';
 	}
-	function errFor(src) {
+	function errFor(src: string) {
 		// one char per invoice: 0 ok, t typo, v VAT, r outdated rate
 		if (s.era === 3) return errFor3(src, newInv());
 		const eyes = s.up.eyes ? 0.5 : 1;
@@ -2861,9 +3022,9 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 
 	/* ================= state ================= */
-	const fresh = () => ({
+	const fresh = (): IState => ({
 		v: 3,
-		lang: ((l) => (l.startsWith('fr') ? 'fr' : l.startsWith('en') ? 'en' : 'nl'))(
+		lang: ((l: string): Lang => (l.startsWith('fr') ? 'fr' : l.startsWith('en') ? 'en' : 'nl'))(
 			navigator.language || 'nl'
 		),
 		snd: true,
@@ -3002,34 +3163,44 @@ export function createGame(ROOT, OPTS = {}) {
 					s.v = 3;
 				}
 				s.up = Object.assign(fresh().up, o.up);
-				for (const k of ['tr', 'bl', 'errs']) s[k] = Object.assign(fresh()[k], o[k] || {});
+				{
+					const sk = s as unknown as Record<string, object>,
+						fk = fresh() as unknown as Record<string, object>;
+					for (const k of ['tr', 'bl', 'errs']) sk[k] = Object.assign(fk[k], o[k] || {});
+				}
 			}
 		}
-	} catch (e) {}
-	if (['nl', 'en', 'fr'].includes(OPTS.lang)) s.lang = OPTS.lang;
+	} catch {
+		// best effort: storage, audio or the pointer may not be available
+	}
+	if (isLang(OPTS.lang)) s.lang = OPTS.lang;
 	if (s.phase === 'audit') {
 		s.phase = 'review';
-		s.rev = { stage: 'ask' };
+		s.rev = { stage: 'ask', n: 0, found: 0, heavy: 0, fw: 0, lunch: 0 };
 	}
 	const save = () => {
 		if (TEST) return;
 		try {
 			localStorage.setItem('vtth2', JSON.stringify(s));
-		} catch (e) {}
+		} catch {
+			// best effort: storage, audio or the pointer may not be available
+		}
 	};
-	let L = S[s.lang];
+	let L: Loose<typeof S.nl> = S[s.lang];
 
 	/* ================= DOM helpers ================= */
-	const $ = (id) => document.getElementById(id);
+	/** The game's own elements always exist while it runs; buttons are the common case. */
+	const $ = (id: string) => document.getElementById(id) as HTMLButtonElement;
 	const LOC = () => ({ nl: 'nl-BE', en: 'en-GB', fr: 'fr-BE' })[s.lang] || 'nl-BE';
-	const fmt = (n) => Math.floor(n).toLocaleString(LOC());
+	const fmt = (n: number) => Math.floor(n).toLocaleString(LOC());
 	const EUR = 25;
-	const money = (x) => {
+	const money = (x: number) => {
 		const v = Math.round(Math.abs(x) * EUR).toLocaleString(LOC()),
 			m = x < 0 ? '−' : '';
 		return s.lang === 'fr' ? m + v + '\u00a0€' : m + (s.lang === 'nl' ? '€\u00a0' : '€') + v;
 	};
-	const tpl = (str, o) => str.replace(/\{(\w+)\}/g, (m, k) => (o[k] !== undefined ? o[k] : m));
+	const tpl = (str: string, o: Record<string, unknown>) =>
+		str.replace(/\{(\w+)\}/g, (m: string, k: string) => (o[k] !== undefined ? String(o[k]) : m));
 	function text() {
 		L = S[s.lang];
 		const ERL = s.era === 6 && !s.heim ? L.era6b : L.era[s.era];
@@ -3041,8 +3212,8 @@ export function createGame(ROOT, OPTS = {}) {
 		$('bStart').textContent = L.start;
 		$('jumpL').textContent = L.jump;
 		$('ovIntro')
-			.querySelectorAll('[data-jump]')
-			.forEach((b) => (b.title = L.era[b.dataset.jump][1]));
+			.querySelectorAll<HTMLButtonElement>('[data-jump]')
+			.forEach((b) => (b.title = L.era[b.dataset.jump!][1]));
 		const er = ERL;
 		$('eK').textContent = er[0];
 		$('eH').textContent = er[1];
@@ -3060,10 +3231,10 @@ export function createGame(ROOT, OPTS = {}) {
 		$('bReset').textContent = L.reset;
 		$('scene').setAttribute('aria-label', L.scene);
 		{
-			const ic = (b, on, lab, svg) => {
+			const ic = (b: HTMLElement, on: boolean, lab: string, svg: string) => {
 				b.innerHTML = svg;
 				b.classList.toggle('off', !on);
-				b.setAttribute('aria-pressed', on);
+				b.setAttribute('aria-pressed', String(on));
 				b.setAttribute('aria-label', lab);
 				b.title = lab;
 			};
@@ -3115,17 +3286,17 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 	let upsSig = '';
 	function visibleUps() {
-		return E().ups.filter((u) => !u.need || u.need(s));
+		return E().ups.filter((u: IUp) => !u.need || u.need(s));
 	}
 	const infl = () => 1; // prices rise only within a branch (the n-th clerk), never because you bought something else
-	const costOf = (u, n) => Math.round(u.cost(n) * infl());
+	const costOf = (u: IUp, n: number) => Math.round(u.cost(n) * infl());
 	/* the list is keyed: cards are added and removed one by one, never rebuilt, so nothing jumps and the sideways scroll stays put */
 	const upsSigNow = () =>
 		s.era +
 		s.lang +
 		':' +
 		visibleUps()
-			.map((u) => u.id + (s.up[u.id] >= u.max ? '!' : ''))
+			.map((u: IUp) => u.id + (s.up[u.id] >= u.max ? '!' : ''))
 			.join(',');
 	let upsBase = '';
 	function renderUps() {
@@ -3141,13 +3312,13 @@ export function createGame(ROOT, OPTS = {}) {
 			});
 			upsBase = base;
 		}
-		const want = vis.filter((u) => s.up[u.id] < u.max),
-			got = vis.filter((u) => s.up[u.id] >= u.max);
-		const keep = new Set(want.map((u) => 'u_' + u.id).concat('owned'));
+		const want = vis.filter((u: IUp) => s.up[u.id] < u.max),
+			got = vis.filter((u: IUp) => s.up[u.id] >= u.max);
+		const keep = new Set(want.map((u: IUp) => 'u_' + u.id).concat('owned'));
 		[...wrap.children].forEach((c) => {
 			if (!keep.has(c.id)) c.remove();
 		});
-		let prev = null;
+		let prev: HTMLElement | null = null;
 		for (const u of want) {
 			let b = $('u_' + u.id);
 			if (!b) {
@@ -3157,7 +3328,7 @@ export function createGame(ROOT, OPTS = {}) {
 				b.innerHTML = `<span class="n">${L.U[u.lab || u.id][0]}<em></em></span><span class="c"></span><span class="d">${L.U[u.lab || u.id][1]}</span><span class="fx"><i></i></span>`;
 				b.onclick = () => buy(u);
 			}
-			const ref = prev ? prev.nextSibling : wrap.firstChild;
+			const ref: ChildNode | null = prev ? prev.nextSibling : wrap.firstChild;
 			if (b !== ref) wrap.insertBefore(b, ref);
 			prev = b;
 		}
@@ -3167,17 +3338,18 @@ export function createGame(ROOT, OPTS = {}) {
 			? `<span class="ok">${L.bought}</span>` +
 				got
 					.map(
-						(u) =>
+						(u: IUp) =>
 							`<span class="chip">${L.U[u.lab || u.id][0]}${u.max > 1 ? ' ' + L.owned + s.up[u.id] : ''}</span>`
 					)
 					.join('')
 			: '';
 	}
-	const setT = (el, v) => {
+	const setT = (el: Element | null, v: string) => {
+		if (!el) return;
 		if (el.textContent !== v) el.textContent = v;
 	};
 	let keyDots = -1;
-	function ui(force) {
+	function ui(force?: boolean) {
 		const k = keysPer();
 		$('vDone').textContent = fmt(s.done) + ' ' + L.inv;
 		$('vGoal').textContent =
@@ -3227,8 +3399,8 @@ export function createGame(ROOT, OPTS = {}) {
 			$('tdBox').classList.toggle('ok', !!lp && lp.res === 'handled');
 			$('tdBox').classList.toggle('bad', !!lp && (lp.res === 'forced' || lp.res === 'caught'));
 			$('tdRes').textContent = lp
-				? tpl(L.res6[lp.res], {
-						s: L.cases[lp.c][0].split(' · ')[0],
+				? tpl(L.res6[lp.res!], {
+						s: L.cases[Number(lp.c)][0].split(' · ')[0],
 						f: money(AUDIT(6, 'veteran').fine)
 					})
 				: '';
@@ -3247,10 +3419,10 @@ export function createGame(ROOT, OPTS = {}) {
 			$('acts').classList.toggle('evon', agentEra && !!(e || le));
 			if (agentEra && (e || le)) {
 				$('lEv').textContent = L.evK;
-				const k = e ? e.k : le.k;
+				const k = e ? e.k : le!.k;
 				$('evTxt').textContent = L.ev[k][0];
 				$('evAg').innerHTML = e
-					? tpl(L.evAg, { a: L.agents[s.agent][0], x: '<b>' + L.ev[k][1] + '</b>' })
+					? tpl(L.evAg, { a: L.agents[s.agent!][0], x: '<b>' + L.ev[k][1] + '</b>' })
 					: '';
 				$('evRes').textContent =
 					le && !e
@@ -3269,7 +3441,7 @@ export function createGame(ROOT, OPTS = {}) {
 			const c = s.card;
 			$('chkSup').textContent = c ? L.sup5[c[1]][c[4] % L.sup5[c[1]].length] : L.chkNone;
 			$('chkAg').innerHTML = c
-				? tpl(L.chkAg, { a: L.agents[s.agent][0], c: '<b>' + L.code[c[2]] + '</b>' })
+				? tpl(L.chkAg, { a: L.agents[s.agent!][0], c: '<b>' + L.code[c[2]] + '</b>' })
 				: '';
 			$('chkWhy').textContent = c
 				? tpl((s.up.rag ? L.explRag : L.expl)[c[4] % (s.up.rag ? L.explRag : L.expl).length], {
@@ -3285,10 +3457,10 @@ export function createGame(ROOT, OPTS = {}) {
 			);
 			$('chkBox').classList.toggle('bad', !!lp && (lp.res === 'miss' || lp.res === 'syco'));
 			$('chkRes').textContent = lp
-				? tpl(L.res5[lp.res], {
-						s: L.sup5[lp.card[1]][lp.card[4] % L.sup5[lp.card[1]].length].split(' · ')[0],
-						c: L.code[lp.card[3]],
-						a: L.code[lp.card[2]]
+				? tpl(L.res5[lp.res!], {
+						s: L.sup5[lp.card![1]][lp.card![4] % L.sup5[lp.card![1]].length].split(' · ')[0],
+						c: L.code[lp.card![3]],
+						a: L.code[lp.card![2]]
 					})
 				: '';
 			$('chkN').textContent = tpl(L.chkN, { b: fmt(s.done), k: fmt(s.checked) });
@@ -3310,10 +3482,10 @@ export function createGame(ROOT, OPTS = {}) {
 				['cR', 'rc', '4']
 			])
 				setK($(id), L.codeB4[k], n);
-			$('codes').querySelector('.cbtns').style.gridTemplateColumns =
+			$('codes').querySelector<HTMLElement>('.cbtns')!.style.gridTemplateColumns =
 				`repeat(${s.svc ? 4 : 3},minmax(0,1fr))`;
 			$('codes')
-				.querySelectorAll('.cbtns button')
+				.querySelectorAll<HTMLButtonElement>('.cbtns button')
 				.forEach((b) => (b.disabled = s.exq < 1));
 			const lp = lastPick && performance.now() - lastPick.t < 1100 ? lastPick : null;
 			$('invBox').classList.toggle('ok', !!lp && lp.ok);
@@ -3321,10 +3493,10 @@ export function createGame(ROOT, OPTS = {}) {
 			$('invRes').textContent = lp
 				? lp.ok
 					? tpl(L.pickOk, { s: lp.sup })
-					: tpl(L.pickBad, { s: lp.sup, c: L.code[lp.right] })
+					: tpl(L.pickBad, { s: lp.sup, c: L.code[lp.right!] })
 				: '';
 			$('codes')
-				.querySelectorAll('.cbtns button')
+				.querySelectorAll<HTMLButtonElement>('.cbtns button')
 				.forEach((b) => {
 					b.classList.toggle('hitok', !!lp && lp.ok && b.dataset.c === lp.c);
 					b.classList.toggle('hitbad', !!lp && !lp.ok && b.dataset.c === lp.c);
@@ -3338,14 +3510,14 @@ export function createGame(ROOT, OPTS = {}) {
 				? `${fill.rows} ${L.inv}` + (fill.wait ? ' · ' + L.fillWait : '')
 				: `${pkgBatch()} ${L.inv}`;
 			$('fillCd').style.width =
-				(fillCd > 0 ? (1 - fillCd / (PKGS[s.pkg].cd * (s.up.pent ? 0.7 : 1))) * 100 : 100) + '%';
+				(fillCd > 0 ? (1 - fillCd / (PKGS[s.pkg!].cd * (s.up.pent ? 0.7 : 1))) * 100 : 100) + '%';
 			$('invTxt').textContent =
 				s.tray < 1 ? L.trayEmpty : L.sup[s.next][s.nextI % L.sup[s.next].length];
 			$('cE').hidden = !s.eu;
-			$('codes').querySelector('.cbtns').style.gridTemplateColumns =
+			$('codes').querySelector<HTMLElement>('.cbtns')!.style.gridTemplateColumns =
 				`repeat(${s.eu ? 3 : 2},minmax(0,1fr))`;
 			$('codes')
-				.querySelectorAll('button')
+				.querySelectorAll<HTMLButtonElement>('button')
 				.forEach((b) => (b.disabled = s.tray < 1 || fill.on));
 			/* show right away whether the last pick was right, and what it should have been */
 			const lp = lastPick && performance.now() - lastPick.t < 1100 ? lastPick : null;
@@ -3354,17 +3526,17 @@ export function createGame(ROOT, OPTS = {}) {
 			$('invRes').textContent = lp
 				? lp.ok
 					? tpl(L.pickOk, { s: lp.sup })
-					: tpl(L.pickBad, { s: lp.sup, c: L.code[lp.right] })
+					: tpl(L.pickBad, { s: lp.sup, c: L.code[lp.right!] })
 				: '';
 			$('codes')
-				.querySelectorAll('.cbtns button')
+				.querySelectorAll<HTMLButtonElement>('.cbtns button')
 				.forEach((b) => {
 					b.classList.toggle('hitok', !!lp && lp.ok && b.dataset.c === lp.c);
 					b.classList.toggle('hitbad', !!lp && !lp.ok && b.dataset.c === lp.c);
 				});
 		}
 		if (s.era === 2) {
-			const sh = SHEETS[s.sheet];
+			const sh = SHEETS[s.sheet!];
 			$('fill').disabled = blocked || (fillCd > 0 && !fill.on) || (s.tray < 1 && !fill.on);
 			$('fill').classList.toggle('on', fill.on);
 			$('vFill').textContent = fill.on
@@ -3381,16 +3553,16 @@ export function createGame(ROOT, OPTS = {}) {
 			const n = s.up[u.id],
 				d = s.hours < costOf(u, n);
 			if (b.disabled !== d) b.disabled = d;
-			setT(b.querySelector('em'), u.max > 1 && n ? L.owned + n : '');
+			setT(b.querySelector<HTMLElement>('em'), u.max > 1 && n ? L.owned + n : '');
 			const nw = ['spec', 'eumod', 'y2k', 'maint'].includes(u.id) && !n && !u.lab;
 			if (b.classList.contains('new') !== nw) b.classList.toggle('new', nw);
-			setT(b.querySelector('.c'), money(costOf(u, n)));
-			setT(b.querySelector('.fx i'), fxText(u.id));
+			setT(b.querySelector<HTMLElement>('.c'), money(costOf(u, n)));
+			setT(b.querySelector<HTMLElement>('.fx i'), fxText(u.id));
 		}
 		{
-			const op = visibleUps().filter((u) => s.up[u.id] < u.max),
-				aff = op.filter((u) => s.hours >= costOf(u, s.up[u.id])).length,
-				nx = op.length ? Math.min(...op.map((u) => costOf(u, s.up[u.id]))) : null,
+			const op = visibleUps().filter((u: IUp) => s.up[u.id] < u.max),
+				aff = op.filter((u: IUp) => s.hours >= costOf(u, s.up[u.id])).length,
+				nx = op.length ? Math.min(...op.map((u: IUp) => costOf(u, s.up[u.id]))) : null,
 				bar = $('shopBar');
 			bar.hidden = shopOpen || !(s.started && (s.phase === 'play' || s.phase === 'free'));
 			setT($('shopL'), L.ups);
@@ -3410,9 +3582,9 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 
 	/* ================= upgrade effects, shown on each card ================= */
-	const nf = (n, d = 0) =>
+	const nf = (n: number, d = 0) =>
 		Number(n).toLocaleString(LOC(), { maximumFractionDigits: d, minimumFractionDigits: 0 });
-	function withUp(id, fn) {
+	function withUp<T>(id: string, fn: () => T): T {
 		const o = s.up[id];
 		s.up[id] = o + 1;
 		const v = fn();
@@ -3423,7 +3595,7 @@ export function createGame(ROOT, OPTS = {}) {
 	function vatRates() {
 		return s.era === 1 ? [Math.max(vatErr1(), 0.08), 0.002] : [0.02, 0.001];
 	}
-	function fxText(id) {
+	function fxText(id: string) {
 		const F = L.FX;
 		const pm = staffPerMin();
 		switch (id) {
@@ -3521,7 +3693,7 @@ export function createGame(ROOT, OPTS = {}) {
 			case 'laser':
 				return tpl(F.hours, { b: money(hoursPer()), c: money(withUp('laser', hoursPer)) });
 			case 'mem':
-				return tpl(F.mem, { b: SHEETS[s.sheet].rows, c: SHEETS[s.sheet].rows * 2 });
+				return tpl(F.mem, { b: SHEETS[s.sheet!].rows, c: SHEETS[s.sheet!].rows * 2 });
 			case 'printer':
 				return tpl(F.hours, { b: money(hoursPer()), c: money(withUp('printer', hoursPer)) });
 			case 'staff3':
@@ -3544,15 +3716,20 @@ export function createGame(ROOT, OPTS = {}) {
 		return '';
 	}
 	/* ================= sound ================= */
-	let AC = null;
-	function snd(type) {
+	let AC: AudioContext | null = null;
+	function snd(type: string) {
 		if (!s.snd) return;
 		try {
-			AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+			AC =
+				AC ||
+				new (
+					window.AudioContext ||
+					(window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+				)();
 			const o = AC.createOscillator(),
 				g = AC.createGain();
 			const t = AC.currentTime;
-			const P = {
+			const P = rec<[OscillatorType, number, number, number]>({
 				key: ['square', 180 + Math.random() * 60, 0.05, 0.04],
 				ding: ['sine', 1760, 0.08, 0.6],
 				buy: ['triangle', 520, 0.06, 0.15],
@@ -3561,7 +3738,8 @@ export function createGame(ROOT, OPTS = {}) {
 				paper: ['triangle', 900, 0.03, 0.12],
 				warn: ['triangle', 330, 0.07, 0.3],
 				beep: ['square', 880, 0.03, 0.08]
-			}[type];
+			})[type];
+			if (!P) return;
 			o.type = P[0];
 			o.frequency.value = P[1];
 			g.gain.setValueAtTime(P[2], t);
@@ -3569,22 +3747,29 @@ export function createGame(ROOT, OPTS = {}) {
 			o.connect(g).connect(AC.destination);
 			o.start(t);
 			o.stop(t + P[3] + 0.05);
-		} catch (e) {}
+		} catch {
+			// best effort: storage, audio or the pointer may not be available
+		}
 	}
 
 	/* ================= music: composed live with Web Audio, original, no samples ================= */
 	const Music = (() => {
-		let master = null,
-			comp = null,
-			timer = null,
+		let master: GainNode | null = null,
+			comp: DynamicsCompressorNode | null = null,
+			timer: ReturnType<typeof setInterval> | null = null,
 			theme = 1,
 			next = 0,
 			step = 0,
-			noise = null,
+			noise: AudioBuffer | null = null,
 			duckOn = false;
-		const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+		const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 		const ac = () => {
-			AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+			AC =
+				AC ||
+				new (
+					window.AudioContext ||
+					(window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+				)();
 			return AC;
 		};
 		function bus() {
@@ -3595,25 +3780,34 @@ export function createGame(ROOT, OPTS = {}) {
 			comp.ratio.value = 4;
 			comp.connect(a.destination);
 			master = a.createGain();
-			master.gain.value = 0;
+			master!.gain.value = 0;
 			master.connect(comp);
 			const n = a.createBuffer(1, a.sampleRate, a.sampleRate),
 				d = n.getChannelData(0);
 			for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 			noise = n;
 		}
-		function env(g, t, a, peak, dec) {
+		function env(g: GainNode, t: number, a: number, peak: number, dec: number) {
 			g.gain.setValueAtTime(0.0001, t);
 			g.gain.exponentialRampToValueAtTime(peak, t + a);
 			g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
 		}
-		function osc(type, f, t, a, peak, dec, cut, q) {
+		function osc(
+			type: OscillatorType,
+			f: number,
+			t: number,
+			a: number,
+			peak: number,
+			dec: number,
+			cut?: number,
+			q?: number
+		) {
 			const A = ac(),
 				o = A.createOscillator(),
 				g = A.createGain();
 			o.type = type;
 			o.frequency.value = f;
-			let last = o;
+			let last: AudioNode = o;
 			if (cut) {
 				const fl = A.createBiquadFilter();
 				fl.type = 'lowpass';
@@ -3623,35 +3817,35 @@ export function createGame(ROOT, OPTS = {}) {
 				last = fl;
 			}
 			last.connect(g);
-			g.connect(master);
+			g.connect(master!);
 			env(g, t, a, peak, dec);
 			o.start(t);
 			o.stop(t + a + dec + 0.05);
 			return o;
 		}
-		function nz(t, dec, peak, type, f) {
+		function nz(t: number, dec: number, peak: number, type?: BiquadFilterType, f?: number) {
 			const A = ac(),
 				src = A.createBufferSource(),
 				fl = A.createBiquadFilter(),
 				g = A.createGain();
 			src.buffer = noise;
-			fl.type = type;
-			fl.frequency.value = f;
+			fl.type = type || 'lowpass';
+			fl.frequency.value = f || 1000;
 			src.connect(fl);
 			fl.connect(g);
-			g.connect(master);
+			g.connect(master!);
 			env(g, t, 0.002, peak, dec);
 			src.start(t, Math.random() * 0.5);
 			src.stop(t + dec + 0.05);
 		}
-		function kick(t) {
+		function kick(t: number) {
 			const A = ac(),
 				o = A.createOscillator(),
 				g = A.createGain();
 			o.frequency.setValueAtTime(120, t);
 			o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
 			o.connect(g);
-			g.connect(master);
+			g.connect(master!);
 			env(g, t, 0.003, 0.5, 0.22);
 			o.start(t);
 			o.stop(t + 0.3);
@@ -3667,7 +3861,7 @@ export function createGame(ROOT, OPTS = {}) {
 				[57, 61, 64, 67]
 			],
 			root: [38, 43, 36, 45],
-			walk: (b, i) => {
+			walk: (b: number, i: number) => {
 				const r = L1.root[b],
 					nx = L1.root[(b + 1) % 4];
 				return [r, r + (b === 1 ? 4 : 3), r + 7, nx + (i % 2 ? 1 : -1)];
@@ -3743,7 +3937,7 @@ export function createGame(ROOT, OPTS = {}) {
 							: theme === 5
 								? L5
 								: L6;
-		function play(st, t) {
+		function play(st: number, t: number) {
 			const bar = Math.floor(st / 16) % 4,
 				s16 = st % 16,
 				T = TH(),
@@ -3893,7 +4087,7 @@ export function createGame(ROOT, OPTS = {}) {
 			return duckOn ? 0.18 : 0.42;
 		}
 		return {
-			start(th) {
+			start(th?: number) {
 				try {
 					bus();
 					const a = ac();
@@ -3902,46 +4096,48 @@ export function createGame(ROOT, OPTS = {}) {
 					if (timer) return;
 					next = a.currentTime + 0.1;
 					step = 0;
-					master.gain.cancelScheduledValues(a.currentTime);
-					master.gain.setTargetAtTime(level(), a.currentTime, 0.6);
+					master!.gain.cancelScheduledValues(a.currentTime);
+					master!.gain.setTargetAtTime(level(), a.currentTime, 0.6);
 					timer = setInterval(sched, 25);
-				} catch (e) {}
+				} catch {
+					// best effort: storage, audio or the pointer may not be available
+				}
 			},
 			stop() {
 				if (!master) return;
 				const a = ac();
-				master.gain.setTargetAtTime(0, a.currentTime, 0.25);
-				clearInterval(timer);
+				master!.gain.setTargetAtTime(0, a.currentTime, 0.25);
+				if (timer) clearInterval(timer);
 				timer = null;
 			},
 			playing() {
 				return !!timer;
 			},
-			theme(th) {
+			theme(th?: number) {
 				if (th === theme) return;
 				if (!timer) {
-					theme = th;
+					theme = th ?? theme;
 					return;
 				}
 				const a = ac();
-				master.gain.setTargetAtTime(0, a.currentTime, 0.3);
+				master!.gain.setTargetAtTime(0, a.currentTime, 0.3);
 				setTimeout(() => {
-					theme = th;
+					theme = th ?? theme;
 					step = 0;
 					next = a.currentTime + 0.05;
-					master.gain.setTargetAtTime(level(), a.currentTime, 0.8);
+					master!.gain.setTargetAtTime(level(), a.currentTime, 0.8);
 				}, 900);
 			},
-			duck(on) {
+			duck(on: boolean) {
 				duckOn = on;
 				if (!master || !timer) return;
 				const a = ac();
-				master.gain.setTargetAtTime(level(), a.currentTime, 0.4);
+				master!.gain.setTargetAtTime(level(), a.currentTime, 0.4);
 			}
 		};
 	})();
 	/* ================= core actions ================= */
-	const hist = [];
+	const hist: [number, number][] = [];
 	function rateNow() {
 		while (hist.length && hist[0][0] < s.t - 20) hist.shift();
 		let n = 0;
@@ -3949,17 +4145,18 @@ export function createGame(ROOT, OPTS = {}) {
 		return n * 3;
 	}
 	function floppyFull() {
-		return s.era === 2 && SHEETS[s.sheet].swap && !s.up.disk && s.floppy >= 40;
+		return s.era === 2 && SHEETS[s.sheet!].swap && !s.up.disk && s.floppy >= 40;
 	}
 	/* era 4: one exception is one supplier; the code you pick goes onto all VOL of its invoices */
-	function bookSup(ch) {
+	function bookSup(ch: string) {
 		book(ch, true);
 		for (let i = 1; i < VOL(); i++) book(ch, 2);
 	}
-	function book(ch, fromQ) {
+	function book(ch: string, fromQ?: boolean | number) {
 		const c0 = clients();
-		if (fromQ === 2);
-		else if (fromQ) s.exq = Math.max(0, s.exq - 1);
+		if (fromQ === 2) {
+			// a supplier's extra invoices: they come from neither the tray nor the queue
+		} else if (fromQ) s.exq = Math.max(0, s.exq - 1);
 		else s.tray = Math.max(0, s.tray - 1);
 		s.done++;
 		const h = hoursPer();
@@ -3994,7 +4191,11 @@ export function createGame(ROOT, OPTS = {}) {
 		ui();
 	}
 	/* fill down (era 2) */
-	const fill = { on: false, rows: 0, acc: 0 };
+	const fill: { on: boolean; rows: number; acc: number; wait?: boolean; src?: string | null } = {
+		on: false,
+		rows: 0,
+		acc: 0
+	};
 	let fillCd = 0;
 	function fillStart() {
 		if (
@@ -4023,11 +4224,11 @@ export function createGame(ROOT, OPTS = {}) {
 		fill.rows = 0;
 		fillCd =
 			s.era === 3
-				? PKGS[s.pkg].cd * (s.up.pent ? 0.7 : 1)
-				: SHEETS[s.sheet].cd * (s.up.eyes ? 1.25 : 1);
+				? PKGS[s.pkg!].cd * (s.up.pent ? 0.7 : 1)
+				: SHEETS[s.sheet!].cd * (s.up.eyes ? 1.25 : 1);
 	}
-	function commitFill(n, riskMul, quiet) {
-		if (s.badFills <= 0 && Math.random() < SHEETS[s.sheet].risk * riskMul * (s.up.eyes ? 0.05 : 1))
+	function commitFill(n: number, riskMul: number, quiet?: boolean) {
+		if (s.badFills <= 0 && Math.random() < SHEETS[s.sheet!].risk * riskMul * (s.up.eyes ? 0.05 : 1))
 			s.badFills = 4;
 		/* a broken formula stays in the sheet: this fill and the next three are wrong, unless the second pair of eyes spots it */
 		let bad = false;
@@ -4045,16 +4246,16 @@ export function createGame(ROOT, OPTS = {}) {
 		sweep = 1;
 	}
 	/* era 3: import a batch with the package's suggested codes, or book one invoice by picking its code */
-	function commitImport(n) {
+	function commitImport(n: number) {
 		for (let i = 0; i < n; i++) book(errFor3('import', newInv()));
 		flies.push({ t: 0, d: 0 });
 		snd('ding');
 		floatTxt(n * hoursPer());
 		sweep = 1;
 	}
-	let lastPick = null;
-	const supName = (a, i) => a[(i || 0) % a.length].split(' · ')[0];
-	function chooseCode(c) {
+	let lastPick: ILastPick | null = null;
+	const supName = (a: string[], i?: number) => a[(i || 0) % a.length].split(' · ')[0];
+	function chooseCode(c: string) {
 		if (s.era === 4) {
 			if (!s.started || s.phase !== 'play' || s.exq < 1) return;
 			arm = 1;
@@ -4087,7 +4288,7 @@ export function createGame(ROOT, OPTS = {}) {
 		s.nextI = Math.floor(Math.random() * 3);
 		ui();
 	}
-	function buy(u) {
+	function buy(u: IUp) {
 		const n = s.up[u.id];
 		if (n >= u.max || s.hours < costOf(u, n)) return;
 		s.hours -= costOf(u, n);
@@ -4130,7 +4331,7 @@ export function createGame(ROOT, OPTS = {}) {
 		ui();
 		save();
 	}
-	function floatTxt(t, kind) {
+	function floatTxt(t: number | string, kind?: string) {
 		const anchor =
 			kind === 'cli'
 				? $('vCli')
@@ -4149,10 +4350,10 @@ export function createGame(ROOT, OPTS = {}) {
 		d.className = 'float';
 		d.textContent =
 			kind === 'cli' || kind === 'macro'
-				? t
+				? String(t)
 				: kind === 'rule' || kind === 'fine'
 					? '−' + money(-t)
-					: '+' + money(t);
+					: '+' + money(Number(t));
 		if (kind === 'fine') d.classList.add('neg');
 		d.style.left =
 			(kind === 'cli' ? b.left : kind === 'macro' ? b.left + 8 : b.right - 70) - p.left + 'px';
@@ -4162,10 +4363,10 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 
 	/* ================= banners and events ================= */
-	let banKey = null,
-		banArg = {},
+	let banKey: string | null = null,
+		banArg: Record<string, unknown> = {},
 		banT = 0;
-	function banner(key, arg = {}, keep) {
+	function banner(key: string, arg: Record<string, unknown> = {}, keep?: boolean) {
 		banKey = key;
 		banArg = arg;
 		const b = $('ban');
@@ -4193,7 +4394,7 @@ export function createGame(ROOT, OPTS = {}) {
 				'migSpec'
 			].includes(key)
 		);
-		$('banT').innerHTML = tpl(L[key], arg);
+		$('banT').innerHTML = tpl(L[key] as string, arg);
 		const btn = $('banB');
 		if (key === 'rateEv') {
 			btn.hidden = false;
@@ -4325,7 +4526,7 @@ export function createGame(ROOT, OPTS = {}) {
 	let specFix = 0;
 
 	/* ================= end-of-era timeline: revenue per minute and when each upgrade was bought ================= */
-	function timeline(era) {
+	function timeline(era: number) {
 		const tr = s.tr[era] || [],
 			bl = s.bl[era] || [];
 		if (tr.length < 5) return '';
@@ -4336,16 +4537,19 @@ export function createGame(ROOT, OPTS = {}) {
 			pt = 42,
 			pb = 22,
 			dur = ERA[era].dur;
-		const pts = tr.map((p, i) => {
+		const pts: [number, number][] = tr.map((p: [number, number], i: number): [number, number] => {
 			const j = Math.max(0, i - 12);
 			const dt = p[0] - tr[j][0];
 			return [p[0], dt > 0 ? ((p[1] - tr[j][1]) / dt) * 60 * EUR : 0];
 		});
-		const max = Math.max(1, ...pts.map((p) => p[1])) * 1.08;
-		const X = (t) => pl + (W - pl - pr) * Math.min(1, t / dur),
-			Y = (v) => pt + (H - pt - pb) * (1 - v / max);
+		const max = Math.max(1, ...pts.map((p: [number, number]) => p[1])) * 1.08;
+		const X = (t: number) => pl + (W - pl - pr) * Math.min(1, t / dur),
+			Y = (v: number) => pt + (H - pt - pb) * (1 - v / max);
 		const line = pts
-			.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1))
+			.map(
+				(p: [number, number], i: number) =>
+					(i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)
+			)
 			.join('');
 		const area =
 			line +
@@ -4359,43 +4563,34 @@ export function createGame(ROOT, OPTS = {}) {
 			.join('');
 		const marks = bl
 			.map(
-				([t, id], i) =>
+				([t], i: number) =>
 					`<line x1="${X(t)}" x2="${X(t)}" y1="${pt - 4}" y2="${H - pb}" stroke="#97681c" stroke-width="1" stroke-dasharray="2 3"/><circle cx="${X(t)}" cy="${pt - 12}" r="8" fill="#97681c"/><text x="${X(t)}" y="${pt - 8.5}" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">${i + 1}</text>`
 			)
 			.join('');
 		const lab = `<text x="${pl}" y="12" font-size="11" fill="rgba(15,15,15,.45)">${money(max / 1.08 / EUR)} ${L.tlY}</text>`;
 		const legend = bl
-			.map(([t, id], i) => `<span><b>${i + 1} · ${mmss(t)}</b>${L.U[id][0]}</span>`)
+			.map(([t, id], i: number) => `<span><b>${i + 1} · ${mmss(t)}</b>${L.U[id][0]}</span>`)
 			.join('');
 		return `<div class="tl"><h3>${L.tlH}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.tlH}"><line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="rgba(15,15,15,.14)"/><path d="${area}" fill="#eef0f7"/><path d="${line}" fill="none" stroke="#2c3e76" stroke-width="2"/>${marks}${ticks}${lab}</svg><div class="lg">${legend}</div></div>`;
 	}
 	/* the final score shows the timeline of every era played, era 6 first; tabs switch between them */
-	function tlTabs(e0) {
+	function tlTabs(e0: number) {
 		const eras = [1, 2, 3, 4, 5, 6].filter((e) => (s.tr[e] || []).length >= 5);
 		if (!eras.length) return '';
 		const e = eras.includes(e0) ? e0 : eras[eras.length - 1];
 		return `<div class="tlt"><span>${L.finC[0]}</span>${eras.map((x) => `<button data-tl="${x}" class="${x === e ? 'on' : ''}" title="${L.era[x][1]}">${x}</button>`).join('')}</div><div id="tlBox">${timeline(e)}</div>`;
 	}
 	/* ================= review, shop, next ================= */
-	function sampleIdx(n, k, seed) {
-		const idx = [...Array(n).keys()];
-		let x = seed;
-		const r = () => (x = (x * 9301 + 49297) % 233280) / 233280;
-		for (let i = n - 1; i > 0; i--) {
-			const j = Math.floor(r() * (i + 1));
-			[idx[i], idx[j]] = [idx[j], idx[i]];
-		}
-		return idx.slice(0, k);
-	}
+
 	function openModal() {
 		const m = $('modal'),
 			sh = $('sheet');
 		let h = '';
-		if (s.phase === 'review' && s.rev.stage === 'ask') {
+		if (s.phase === 'review' && s.rev!.stage === 'ask') {
 			h = `<p class="kick">${tpl(L.revK, { n: s.era })}</p><h2>${L.revH}</h2><p>${tpl(s.audTy === 'young' ? L.revPy : L.revP, { n: fmt(s.errs[s.era].length), f: money(AUDIT(s.era, s.audTy).fine), b: s.audB || 4 })}</p><p class="who">${tpl(L.who[s.audTy], { b: s.audB || 4 })}</p><p class="have">${L.hours}: <b>${money(s.hours)}</b></p>
-      <div class="choices">${[0, 1, 2].map((i) => `<button class="choice" data-lunch="${i}" ${s.hours < AUDIT(s.era, s.audTy).lunch[i] || (i && AUDIT(s.era, s.audTy).noLunch) ? 'disabled' : ''}><b>${L['r' + i][0]}</b><span>${i && AUDIT(s.era, s.audTy).noLunch ? L.noLunch : tpl(i === 0 && s.audTy === 'young' ? L.rAll : L['r' + i][1], { c: money(AUDIT(s.era, s.audTy).lunch[i]), n: fmt(AUDIT(s.era, s.audTy).sample[i]), b: s.audB || 4 })}</span></button>`).join('')}</div>`;
+      <div class="choices">${[0, 1, 2].map((i) => `<button class="choice" data-lunch="${i}" ${s.hours < AUDIT(s.era, s.audTy).lunch[i] || (i && AUDIT(s.era, s.audTy).noLunch) ? 'disabled' : ''}><b>${(L['r' + i] as string[])[0]}</b><span>${i && AUDIT(s.era, s.audTy).noLunch ? L.noLunch : tpl(i === 0 && s.audTy === 'young' ? L.rAll : (L['r' + i] as string[])[1], { c: money(AUDIT(s.era, s.audTy).lunch[i]), n: fmt(AUDIT(s.era, s.audTy).sample[i]), b: s.audB || 4 })}</span></button>`).join('')}</div>`;
 		} else if (s.phase === 'review') {
-			const r = s.rev;
+			const r = s.rev!;
 			h = `<p class="kick">${tpl(L.revK, { n: s.era })}</p><h2>${r.found === 0 ? L.resH0 : r.found === 1 ? L.resH1 : tpl(L.resH, { k: r.found })}</h2>
       <div class="big"><div><b>${r.n}</b><span>${L.resChecked}</span></div><div class="r"><b>${r.found}</b><span>${L.resFound}</span></div><div class="r"><b>${money((r.fw ?? r.found) * AUDIT(s.era, s.audTy).fine)}</b><span>${L.resFine}</span></div></div>${r.heavy ? `<p class="have">${tpl(L.heavyP, { k: fmt(r.heavy) })}</p>` : ''}
       ${s.errs[s.era].length - r.n > 0 ? `<p>${tpl(L.resP, { r: fmt(s.errs[s.era].length - r.n) })}</p>` : ''}${s.era === 5 && r.found > 0 ? `<p>${tpl(L.why5, { n: fmt(r.found) })}</p>` : ''}${timeline(s.era)}<div class="row"><button class="btn" data-act="next">${s.era < 6 ? L.toShop : L.more}</button></div>`;
@@ -4405,9 +4600,9 @@ export function createGame(ROOT, OPTS = {}) {
       <div class="choices two"><button class="choice" data-heim="1"><b>Heimdall</b><span class="pr">${money(price)}</span><span>${L.heimD}</span>
         <dl><dt>${L.kRead}</dt><dd>${nf(40 * 60)}/min</dd><dt>${L.kWrong}</dt><dd>0</dd><dt>${L.kWhy}</dt><dd>${L.withArt}</dd></dl></button>
         <button class="choice" data-heim="0"><b>${tpl(L.keepH, { a: L.agents[s.agent || 'gem'][0] })}</b><span class="pr">${money(0)}</span><span>${L.keepD}</span>
-        <dl><dt>${L.kAuto}</dt><dd>${s.agent ? nf(autoRate5() * 60) : '–'}/min</dd><dt>${L.kConf}</dt><dd>${s.agent ? Math.round((AGENTS[s.agent].h * 0.9 + 0.04) * 100) + '%' : '–'}</dd><dt>${L.kWhy}</dt><dd>${L.why.q}</dd></dl></button></div>`;
+        <dl><dt>${L.kAuto}</dt><dd>${s.agent ? nf(autoRate5() * 60) : '–'}/min</dd><dt>${L.kConf}</dt><dd>${s.agent ? Math.round((AGENTS[s.agent!].h * 0.9 + 0.04) * 100) + '%' : '–'}</dd><dt>${L.kWhy}</dt><dd>${L.why.q}</dd></dl></button></div>`;
 		} else if (s.phase === 'bankrupt') {
-			h = `<p class="kick">${tpl(L.bkK, { y: Math.floor(year()) })}</p><h2>${L.bkH}</h2><p>${tpl(L.bkP, { a: L.agents[s.agent][0], n: fmt(s.caught6 || 0) })}</p>
+			h = `<p class="kick">${tpl(L.bkK, { y: Math.floor(year()) })}</p><h2>${L.bkH}</h2><p>${tpl(L.bkP, { a: L.agents[s.agent!][0], n: fmt(s.caught6 || 0) })}</p>
       <div class="big sm"><div><b>${money(s.earned)}</b><span>${L.sc[0]}</span></div><div class="r"><b>${money(s.fines)}</b><span>${L.sc[1]}</span></div><div class="r"><b>${money(s.hours)}</b><span>${L.bkCash}</span></div></div>
       ${tlTabs(6)}<a class="pilot" href="/${s.lang}/heimdall/pilot">${L.navPilot}</a>${shareBlock(tpl(L.shareBk, { y: Math.floor(year()) }))}
       <div class="row">${snap6 ? `<button class="btn" data-act="retry6">${L.bkRetry}</button>` : ''}<button class="btn ghost" data-act="again">${L.again}</button></div>`;
@@ -4479,32 +4674,40 @@ export function createGame(ROOT, OPTS = {}) {
 		sh.innerHTML = h;
 		m.classList.add('show');
 		Music.duck(true);
-		sh.querySelectorAll('[data-lunch]').forEach(
-			(b) => (b.onclick = () => doReview(+b.dataset.lunch))
+		sh.querySelectorAll<HTMLButtonElement>('[data-lunch]').forEach(
+			(b) => (b.onclick = () => doReview(+b.dataset.lunch!))
 		);
-		sh.querySelectorAll('[data-sheet]').forEach(
-			(b) => (b.onclick = () => pickSheet(b.dataset.sheet))
+		sh.querySelectorAll<HTMLButtonElement>('[data-sheet]').forEach(
+			(b) => (b.onclick = () => pickSheet(b.dataset.sheet!))
 		);
-		sh.querySelectorAll('[data-pkg]').forEach((b) => (b.onclick = () => pickPkg(b.dataset.pkg)));
-		sh.querySelectorAll('[data-erp]').forEach((b) => (b.onclick = () => pickErp(b.dataset.erp)));
-		sh.querySelectorAll('[data-agent]').forEach(
-			(b) => (b.onclick = () => pickAgent(b.dataset.agent))
+		sh.querySelectorAll<HTMLButtonElement>('[data-pkg]').forEach(
+			(b) => (b.onclick = () => pickPkg(b.dataset.pkg!))
 		);
-		sh.querySelectorAll('[data-heim]').forEach(
+		sh.querySelectorAll<HTMLButtonElement>('[data-erp]').forEach(
+			(b) => (b.onclick = () => pickErp(b.dataset.erp!))
+		);
+		sh.querySelectorAll<HTMLButtonElement>('[data-agent]').forEach(
+			(b) => (b.onclick = () => pickAgent(b.dataset.agent!))
+		);
+		sh.querySelectorAll<HTMLButtonElement>('[data-heim]').forEach(
 			(b) => (b.onclick = () => (b.dataset.heim === '1' ? pickHeim() : pickNoHeim()))
 		);
-		sh.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => act(b.dataset.act, b)));
-		sh.querySelectorAll('[data-tl]').forEach(
+		sh.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(
+			(b) => (b.onclick = () => act(b.dataset.act!, b))
+		);
+		sh.querySelectorAll<HTMLButtonElement>('[data-tl]').forEach(
 			(b) =>
 				(b.onclick = () => {
-					$('tlBox').innerHTML = timeline(+b.dataset.tl);
-					sh.querySelectorAll('[data-tl]').forEach((x) => x.classList.toggle('on', x === b));
+					$('tlBox').innerHTML = timeline(+b.dataset.tl!);
+					sh.querySelectorAll<HTMLButtonElement>('[data-tl]').forEach((x) =>
+						x.classList.toggle('on', x === b)
+					);
 				})
 		);
-		const f = sh.querySelector('button:not([disabled])');
+		const f = sh.querySelector<HTMLElement>('button:not([disabled])');
 		if (f) setTimeout(() => f.focus(), 50);
 	}
-	function doReview(i) {
+	function doReview(i: number) {
 		const A = AUDIT(s.era, s.audTy);
 		if (A.noLunch) i = 0;
 		if (s.hours < A.lunch[i]) return;
@@ -4534,7 +4737,7 @@ export function createGame(ROOT, OPTS = {}) {
 	/* sharing: the link always points to the game on vatmiraal.be, in the player's language */
 	const shareBase = () => 'https://vatmiraal.be/' + s.lang + '/heimdall/game';
 	let shareMsg = '';
-	function shareBlock(msg) {
+	function shareBlock(msg: string) {
 		shareMsg = msg;
 		const u = shareBase(),
 			full = msg + ' ' + u,
@@ -4546,12 +4749,12 @@ export function createGame(ROOT, OPTS = {}) {
 			['X', 'https://x.com/intent/post?text=' + e(msg) + '&url=' + e(u)],
 			[L.shareMail, 'mailto:?subject=' + e(document.title) + '&body=' + e(msg + '\n\n' + u)]
 		];
-		return `<div class="share"><p class="kick">${L.shareH}</p><div class="sh">${navigator.share ? `<button class="nat" data-act="shareNat">${L.shareNat}</button>` : ''}${links.map(([n, h]) => `<a href="${h}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}<button data-act="shareCopy">${L.shareCopy}</button></div></div>`;
+		return `<div class="share"><p class="kick">${L.shareH}</p><div class="sh">${'share' in navigator ? `<button class="nat" data-act="shareNat">${L.shareNat}</button>` : ''}${links.map(([n, h]) => `<a href="${h}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}<button data-act="shareCopy">${L.shareCopy}</button></div></div>`;
 	}
 	function shareUrl() {
 		return shareBase();
 	}
-	function sharePop(o) {
+	function sharePop(o?: boolean) {
 		const p = $('sharePop');
 		if (o === undefined) o = p.hidden;
 		if (o && navigator.share) {
@@ -4560,26 +4763,28 @@ export function createGame(ROOT, OPTS = {}) {
 			return;
 		}
 		p.hidden = !o;
-		$('bShare').setAttribute('aria-expanded', o);
+		$('bShare').setAttribute('aria-expanded', String(o));
 		if (!o) return;
 		p.innerHTML = shareBlock(L.shareGame).replace(L.shareH, L.shareNat);
-		p.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => act(b.dataset.act, b)));
+		p.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(
+			(b) => (b.onclick = () => act(b.dataset.act!, b))
+		);
 	}
 	$('bShare').onclick = (e) => {
 		e.stopPropagation();
 		sharePop();
 	};
-	addEventListener('click', (e) => {
+	addEventListener('click', (e: MouseEvent) => {
 		const p = $('sharePop');
-		if (!p.hidden && !p.contains(e.target)) sharePop(false);
+		if (!p.hidden && !p.contains(e.target as Node)) sharePop(false);
 	});
-	async function shareCopy(btn) {
+	async function shareCopy(btn?: HTMLElement) {
 		const txt = shareMsg + ' ' + shareUrl();
 		let ok = false;
 		try {
 			await navigator.clipboard.writeText(txt);
 			ok = true;
-		} catch (e) {
+		} catch {
 			const ta = document.createElement('textarea');
 			ta.value = txt;
 			ta.style.position = 'fixed';
@@ -4588,7 +4793,9 @@ export function createGame(ROOT, OPTS = {}) {
 			ta.select();
 			try {
 				ok = document.execCommand('copy');
-			} catch (_) {}
+			} catch {
+				// best effort: storage, audio or the pointer may not be available
+			}
 			ta.remove();
 		}
 		if (ok && btn) {
@@ -4598,7 +4805,7 @@ export function createGame(ROOT, OPTS = {}) {
 			}, 1800);
 		}
 	}
-	function act(a, btn) {
+	function act(a: string, btn?: HTMLElement) {
 		if (a === 'shareNat') {
 			navigator.share({ title: document.title, text: shareMsg, url: shareUrl() }).catch(() => {});
 			return;
@@ -4624,7 +4831,7 @@ export function createGame(ROOT, OPTS = {}) {
 			save();
 		} else if (a === 'again') reset();
 	}
-	function pickSheet(id) {
+	function pickSheet(id: string) {
 		Music.duck(false);
 		const price = id === 'visi' ? Math.min(SHEETS.visi.price, s.hours) : SHEETS[id].price;
 		if (s.hours < price) return;
@@ -4650,7 +4857,7 @@ export function createGame(ROOT, OPTS = {}) {
 		showEra();
 		save();
 	}
-	function pickPkg(id) {
+	function pickPkg(id: string) {
 		lastPick = null;
 		Music.duck(false);
 		const cheapest = Math.min(...Object.values(PKGS).map((o) => o.price));
@@ -4692,7 +4899,9 @@ export function createGame(ROOT, OPTS = {}) {
 		try {
 			snap6 = JSON.stringify(s);
 			localStorage.setItem('vtth2snap', snap6);
-		} catch (e) {}
+		} catch {
+			// best effort: storage, audio or the pointer may not be available
+		}
 		s.heim = false;
 		s.bought = 0;
 		s.cli0 = cliRaw();
@@ -4745,7 +4954,9 @@ export function createGame(ROOT, OPTS = {}) {
 		try {
 			snap6 = null;
 			localStorage.removeItem('vtth2snap');
-		} catch (e) {}
+		} catch {
+			// best effort: storage, audio or the pointer may not be available
+		}
 		Music.duck(false);
 		const price = Math.min(12000, s.hours);
 		s.hours -= price;
@@ -4774,7 +4985,7 @@ export function createGame(ROOT, OPTS = {}) {
 		showEra();
 		save();
 	}
-	function pickAgent(id) {
+	function pickAgent(id: string) {
 		lastPick = null;
 		s.ev = null;
 		s.evT = 10;
@@ -4809,7 +5020,7 @@ export function createGame(ROOT, OPTS = {}) {
 		showEra();
 		save();
 	}
-	function pickErp(id) {
+	function pickErp(id: string) {
 		lastPick = null;
 		Music.duck(false);
 		const o = ERPS[id];
@@ -4853,13 +5064,13 @@ export function createGame(ROOT, OPTS = {}) {
 			)
 			.join('');
 		$('ruleRows')
-			.querySelectorAll('[data-rule]')
+			.querySelectorAll<HTMLButtonElement>('[data-rule]')
 			.forEach(
 				(b) =>
 					(b.onclick = () => {
-						const [c, k] = b.dataset.rule.split(':');
+						const [c, k] = b.dataset.rule!.split(':');
 						if (s.rules[c] === k) return;
-						const cost = ERPS[s.erp].ruleCost;
+						const cost = ERPS[s.erp!].ruleCost;
 						if (s.hours < cost) {
 							hintNow('hRuleCost');
 							return;
@@ -4873,8 +5084,8 @@ export function createGame(ROOT, OPTS = {}) {
 					})
 			);
 		$('rNote').textContent =
-			(ERPS[s.erp].ruleCost
-				? tpl(L.ruleCostNote, { c: money(ERPS[s.erp].ruleCost) })
+			(ERPS[s.erp!].ruleCost
+				? tpl(L.ruleCostNote, { c: money(ERPS[s.erp!].ruleCost) })
 				: L.ruleNote) +
 			(s.up.spec &&
 			Object.keys(RIGHT).some((c) => (c !== 'svc' || s.svc) && s.rules[c] !== RIGHT[c])
@@ -4916,7 +5127,7 @@ export function createGame(ROOT, OPTS = {}) {
 	/* phones: the upgrades live in a sheet; opening it pauses the game */
 	let shopOpen = false,
 		barCan = 0;
-	function shop(o) {
+	function shop(o: boolean) {
 		if (o && !(s.started && (s.phase === 'play' || s.phase === 'free'))) return;
 		shopOpen = !!o;
 		if (o) fillEnd();
@@ -4927,15 +5138,17 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 	$('shopBar').onclick = () => shop(true);
 	$('bShopX').onclick = $('shopBg').onclick = () => shop(false);
-	let snap6 = null;
+	let snap6: string | null = null;
 	try {
 		snap6 = localStorage.getItem('vtth2snap');
-	} catch (e) {}
+	} catch {
+		// best effort: storage, audio or the pointer may not be available
+	}
 
 	/* ================= hints ================= */
 	let hintT = 0;
-	function hintNow(k) {
-		$('hint').textContent = L[k];
+	function hintNow(k: string) {
+		$('hint').textContent = L[k] as string;
 		$('hint').classList.add('show');
 		hintT = performance.now();
 	}
@@ -4947,7 +5160,7 @@ export function createGame(ROOT, OPTS = {}) {
 		if (performance.now() - hintT > 5000) $('hint').classList.remove('show');
 		if (s.t - s.lastProg > (s.done === 0 ? 6 : 20) && performance.now() - hintT > 9000) {
 			const canBuy = visibleUps().some(
-				(u) => s.up[u.id] < u.max && s.hours >= costOf(u, s.up[u.id])
+				(u: IUp) => s.up[u.id] < u.max && s.hours >= costOf(u, s.up[u.id])
 			);
 			hintNow(
 				canBuy
@@ -4972,13 +5185,13 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 
 	/* ================= pixel scene ================= */
-	const cv = $('scene'),
-		g = cv.getContext('2d');
-	const R = (x, y, w, h, c) => {
+	const cv = document.getElementById('scene') as HTMLCanvasElement,
+		g = cv.getContext('2d')!;
+	const R = (x: number, y: number, w: number, h: number, c: string) => {
 		g.fillStyle = c;
 		g.fillRect(Math.round(x), Math.round(y), w, h);
 	};
-	function disc(cx, cy, r, c) {
+	function disc(cx: number, cy: number, r: number, c: string) {
 		g.fillStyle = c;
 		for (let dy = -r; dy <= r; dy++) {
 			const hw = Math.floor(Math.sqrt(r * r - dy * dy + 0.5));
@@ -5016,7 +5229,7 @@ export function createGame(ROOT, OPTS = {}) {
 		phD: '#2f6e3a'
 	};
 	const HAIR = ['#3a2a1a', '#7a5a34', '#1b1b1b', '#a8743a', '#5a3a2a', '#2a2a2a', '#8a5a2a'];
-	const DIG = {
+	const DIG = rec({
 		0: '111101101101111',
 		1: '010110010010111',
 		2: '111001111100111',
@@ -5027,8 +5240,8 @@ export function createGame(ROOT, OPTS = {}) {
 		7: '111001001001001',
 		8: '111101111101111',
 		9: '111101111001111'
-	};
-	function digit(ch, x, y) {
+	});
+	function digit(ch: string, x: number, y: number) {
 		const m = DIG[ch];
 		for (let i = 0; i < 15; i++)
 			if (m[i] === '1') R(x + (i % 3) * 2, y + Math.floor(i / 3) * 2, 2, 2, C.mark);
@@ -5036,8 +5249,17 @@ export function createGame(ROOT, OPTS = {}) {
 	let arm = 0,
 		sweep = 0,
 		macroFlash = 0;
-	const flies = [];
-	function clerk(x, y, hair, bob, blink, bun, big, fem) {
+	const flies: { t: number; d: number }[] = [];
+	function clerk(
+		x: number,
+		y: number,
+		hair: string,
+		bob: boolean,
+		blink: boolean,
+		bun?: boolean,
+		big?: boolean,
+		fem?: boolean
+	) {
 		if (fem) return clerkF(x, y, hair, bob, blink);
 		R(x + 2, y, 10, 3, hair);
 		if (bun) R(x + 5, y - 2, 4, 2, hair);
@@ -5059,7 +5281,7 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 	/* female clerk: no tie, a blouse, and a hairstyle per era (sixties beehive, eighties volume, nineties bob) */
 	const BLOUSE = ['#c9d0e6', '#e7f0eb', '#f4e6e5', '#eef0f7'];
-	function clerkF(x, y, hair, bob, blink) {
+	function clerkF(x: number, y: number, hair: string, bob: boolean, blink: boolean) {
 		const e = s.era,
 			bl = BLOUSE[(x >> 3) % BLOUSE.length];
 		if (e === 1) {
@@ -5092,7 +5314,7 @@ export function createGame(ROOT, OPTS = {}) {
 		R(x + 1, y + 19 - (bob ? 1 : 0), 3, 2, C.skin);
 		R(x + 10, y + 19 - (bob ? 0 : 1), 3, 2, C.skin);
 	}
-	function typewriter(x, y, p, elec) {
+	function typewriter(x: number, y: number, p: number, elec: number | boolean) {
 		const b = elec ? C.twE : C.tw,
 			l = elec ? C.twEL : C.twL,
 			sh = Math.round(p * 6);
@@ -5109,7 +5331,7 @@ export function createGame(ROOT, OPTS = {}) {
 		R(x + 4, y + 8, 26, 1, l);
 		R(x + 10, y + 10, 14, 1, '#c9c9c6');
 	}
-	function pc(x, y, rows, p, hi, small) {
+	function pc(x: number, y: number, rows: number, p: number, hi: number, small: boolean) {
 		// monitor on a base unit; rows: visible filled rows
 		const w = small ? 26 : 34,
 			h = small ? 20 : 26;
@@ -5135,7 +5357,7 @@ export function createGame(ROOT, OPTS = {}) {
 		R(x + w - 8, y - 4, 6, 2, C.ink);
 		R(x + 2, y, w - 4, 3, C.beigeD);
 	}
-	function pc95(x, y, p, hi, small) {
+	function pc95(x: number, y: number, p: number, hi: number, small: boolean) {
 		// nineties PC: grey case, light window with a title bar and a booking form
 		const w = small ? 26 : 34,
 			h = small ? 20 : 26;
@@ -5160,7 +5382,7 @@ export function createGame(ROOT, OPTS = {}) {
 		R(x + w + 4, y - 3, 4, 3, '#d6d6d0');
 		R(x + 2, y, w - 4, 3, '#bdbdb6');
 	}
-	function lcd(x, y, p, small) {
+	function lcd(x: number, y: number, p: number, small: boolean) {
 		// 2000s flat screen: thin dark bezel, ERP list scrolling by itself
 		const w = small ? 28 : 38,
 			h = small ? 18 : 24;
@@ -5178,16 +5400,16 @@ export function createGame(ROOT, OPTS = {}) {
 		R(x + w / 2 - 1, y - 7, 2, 5, '#3a3c44');
 		R(x + w / 2 - 6, y - 2, 12, 2, '#3a3c44');
 	}
-	function laptop(x, y) {
+	function laptop(x: number, y: number) {
 		R(x, y - 12, 18, 11, '#3a3c44');
 		R(x + 1, y - 11, 16, 9, '#c9d6ea');
 		R(x - 2, y - 1, 22, 2, '#8a8f99');
 	}
 	/* the VAT specialist: tweed jacket, bow tie, glasses and the code book. He stays with the firm, so his hair greys era by era */
-	function specialist(fx, fy, t) {
+	function specialist(fx: number, fy: number, t: number) {
 		const L0 = fx - 8,
 			T = fy - 44,
-			P = (x, y, w, h, c) => R(L0 + x, T + y, w, h, c);
+			P = (x: number, y: number, w: number, h: number, c: string) => R(L0 + x, T + y, w, h, c);
 		const hair =
 				['#3a2a1e', '#3a2a1e', '#6b6258', '#9a958c', '#c9c6bf', '#e6e4de'][s.era - 1] || '#3a2a1e',
 			jac = '#5a5a3c',
@@ -5233,7 +5455,7 @@ export function createGame(ROOT, OPTS = {}) {
 		P(3, 42, 4, 2, C.ink);
 		P(9, 42, 4, 2, C.ink);
 	}
-	function robot(x, y, t, i) {
+	function robot(x: number, y: number, t: number, i: number) {
 		// small agent: boxy head with a face screen, antenna, rolling base
 		const b = Math.round(Math.sin(t * 4 + i) * 1);
 		y += b;
@@ -5255,7 +5477,7 @@ export function createGame(ROOT, OPTS = {}) {
 		if ((t * 0.5 + i * 0.37) % 4 < 0.9) {
 			R(x + 10, y - 32, 17, 9, '#f8f8f6');
 			R(x + 10, y - 24, 3, 2, '#f8f8f6');
-			const G = { 9: '111101111001111', '%': '101001010100101' };
+			const G = rec({ 9: '111101111001111', '%': '101001010100101' });
 			['9', '9', '%'].forEach((ch, k) => {
 				for (let j = 0; j < 15; j++)
 					if (G[ch][j] === '1')
@@ -5275,11 +5497,12 @@ export function createGame(ROOT, OPTS = {}) {
 		gd: '#c9a227',
 		hn: '#efe6cf'
 	};
-	function heim(fx, fy, o) {
+	function heim(fx: number, fy: number, o: IHeimPose) {
 		const L0 = fx - 8,
 			T = fy - 36,
 			F = o.face === 'L';
-		const P = (x, y, w, h, c) => R(F ? L0 + x : L0 + 16 - x - w, T + y, w, h, c);
+		const P = (x: number, y: number, w: number, h: number, c: string) =>
+			R(F ? L0 + x : L0 + 16 - x - w, T + y, w, h, c);
 		const hy = o.pose === 'nod' ? 1 : 0,
 			sw = o.fr ? 1 : 0,
 			sx = o.pose === 'pass' || o.pose === 'ask' ? 14 : 1;
@@ -5346,7 +5569,7 @@ export function createGame(ROOT, OPTS = {}) {
 		['#8a8a88', '#6a6a68', '#c4c4c2'],
 		['#1f6b4f', '#174f3a', '#7fb49b']
 	];
-	function card6(x, y, k) {
+	function card6(x: number, y: number, k: number) {
 		x = Math.round(x);
 		y = Math.round(y);
 		const c = CARD[k];
@@ -5357,10 +5580,10 @@ export function createGame(ROOT, OPTS = {}) {
 	}
 	let gateK = -1,
 		gateT = 0;
-	function drawBridge(t) {
+	function drawBridge(t: number) {
 		const GX = 161,
 			DY = 118;
-		const LN = (x0, y0, x1, y1, c) => {
+		const LN = (x0: number, y0: number, x1: number, y1: number, c: string) => {
 			const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
 			for (let k = 0; k <= n; k++)
 				R(Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), 1, 1, c);
@@ -5552,7 +5775,7 @@ export function createGame(ROOT, OPTS = {}) {
 		}
 		drawAuditor();
 	}
-	function plant(x, y) {
+	function plant(x: number, y: number) {
 		R(x, y - 10, 10, 10, '#8a5a3a');
 		R(x + 1, y - 11, 8, 1, '#6b4a2a');
 		R(x + 4, y - 26, 2, 16, '#2f6b3f');
@@ -5561,7 +5784,7 @@ export function createGame(ROOT, OPTS = {}) {
 		R(x - 1, y - 16, 5, 3, '#2f6b3f');
 		R(x + 6, y - 30, 5, 5, '#3f8a4f');
 	}
-	function desk(x, y, w) {
+	function desk(x: number, y: number, w: number) {
 		R(x, y, w, 4, C.wood);
 		R(x, y + 4, w, 1, C.woodD);
 		R(x + 3, y + 5, 3, 150 - y - 5, C.woodD);
@@ -5650,7 +5873,7 @@ export function createGame(ROOT, OPTS = {}) {
 			R(184, 45, 10, 5, C.acc);
 		} // btw poster
 		// cabinets, ledger or printer
-		const cab = (x) => {
+		const cab = (x: number) => {
 			R(x, 104, 26, 46, C.metal);
 			for (let i = 0; i < 3; i++) {
 				R(x + 2, 107 + i * 14, 22, 12, C.metalD);
@@ -5700,7 +5923,7 @@ export function createGame(ROOT, OPTS = {}) {
 			[88, 96]
 		];
 		const staff = Math.min(clerks(), SLOTS.length);
-		const drawStaff = (i) => {
+		const drawStaff = (i: number) => {
 			const [x, y] = SLOTS[i];
 			const back = y < 100;
 			if (back) {
@@ -5793,7 +6016,7 @@ export function createGame(ROOT, OPTS = {}) {
 					}
 				}
 			}
-			if (s.era === 2 && SHEETS[s.sheet].swap && !s.up.disk) {
+			if (s.era === 2 && SHEETS[s.sheet!].swap && !s.up.disk) {
 				R(168, D - 6, 10, 6, floppyFull() ? '#98302f' : C.mark);
 				R(170, D - 6, 6, 2, '#c9c9c6');
 			}
@@ -5826,7 +6049,7 @@ export function createGame(ROOT, OPTS = {}) {
 	/* ================= the tax auditor's visit ================= */
 	let audT = 0;
 	const AUD = { walk: 2.6, grab: 3.6, turn: 4.1, end: 4.6, tx: 122 };
-	function tickAudit(dt) {
+	function tickAudit(dt: number) {
 		if (s.phase === 'eye') {
 			audT += dt;
 			if (audT >= 4.2) {
@@ -5849,18 +6072,26 @@ export function createGame(ROOT, OPTS = {}) {
 		if (before < AUD.walk + 0.1 && audT >= AUD.walk + 0.1) snd('paper');
 		if (audT >= AUD.end) {
 			s.phase = 'review';
-			s.rev = { stage: 'ask' };
+			s.rev = { stage: 'ask', n: 0, found: 0, heavy: 0, fw: 0, lunch: 0 };
 			openModal();
 			save();
 		}
 	}
-	function auditor(fx, fy, face, frame, reach, front) {
+	function auditor(
+		fx: number,
+		fy: number,
+		face: string,
+		frame: number,
+		reach: boolean,
+		front?: boolean
+	) {
 		// 16x44, feet at fx,fy; three types
 		const ty = s.audTy,
 			L0 = fx - 8,
 			T = fy - 44,
 			F = face === 'L';
-		const P = (x, y, w, h, c) => R(F ? L0 + x : L0 + 16 - x - w, T + y, w, h, c);
+		const P = (x: number, y: number, w: number, h: number, c: string) =>
+			R(F ? L0 + x : L0 + 16 - x - w, T + y, w, h, c);
 		const young = ty === 'young',
 			gour = ty === 'gourmand';
 		const suit = young ? '#2c3e76' : gour ? '#6b5a4a' : '#5f6b73',
@@ -5986,7 +6217,7 @@ export function createGame(ROOT, OPTS = {}) {
 		clerkAcc = 0,
 		macroT = 0,
 		autoAcc = 0;
-	function step(dt) {
+	function step(dt: number) {
 		if (!playing()) return;
 		s.t += dt;
 		s.te += dt;
@@ -6199,7 +6430,7 @@ export function createGame(ROOT, OPTS = {}) {
 			autoAcc += autoRate() * dt;
 			while (autoAcc >= 1 && s.tray >= 1) {
 				autoAcc -= 1;
-				if (Math.random() < ERPS[s.erp].exc / VOL()) {
+				if (Math.random() < ERPS[s.erp!].exc / VOL()) {
 					s.tray = Math.max(0, s.tray - VOL());
 					autoAcc -= VOL() - 1;
 					s.exq++;
@@ -6269,7 +6500,7 @@ export function createGame(ROOT, OPTS = {}) {
 		}
 		events();
 	}
-	function frame(now) {
+	function frame(now: number) {
 		const dt = Math.min(0.1, (now - last) / 1000);
 		last = now;
 		step(dt);
@@ -6296,7 +6527,9 @@ export function createGame(ROOT, OPTS = {}) {
 		e.preventDefault();
 		try {
 			F.setPointerCapture(e.pointerId);
-		} catch (x) {}
+		} catch {
+			// best effort: storage, audio or the pointer may not be available
+		}
 		held = true;
 		fillStart();
 		if (fill.on) fill.src = 'in';
@@ -6310,7 +6543,7 @@ export function createGame(ROOT, OPTS = {}) {
 		held = false;
 		fillEnd();
 	}
-	['pointerup', 'pointercancel', 'blur'].forEach((ev) =>
+	(['pointerup', 'pointercancel', 'blur'] as const).forEach((ev) =>
 		addEventListener(ev, () => {
 			if (fill.on && fill.src === 'in') release();
 		})
@@ -6319,14 +6552,14 @@ export function createGame(ROOT, OPTS = {}) {
 		if (document.hidden && fill.on) release();
 	});
 	F.addEventListener('contextmenu', (e) => e.preventDefault());
-	addEventListener('keydown', (e) => {
+	addEventListener('keydown', (e: KeyboardEvent) => {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (shopOpen) {
 			if (e.key === 'Escape') shop(false);
 			return;
 		}
 		if ($('modal').classList.contains('show')) return;
-		const tg = e.target;
+		const tg = e.target as HTMLElement | null;
 		if (
 			s.era === 6 &&
 			s.heim &&
@@ -6386,13 +6619,13 @@ export function createGame(ROOT, OPTS = {}) {
 			tap();
 		}
 	});
-	addEventListener('keyup', (e) => {
+	addEventListener('keyup', (e: KeyboardEvent) => {
 		if (e.code === 'Space') release();
 	});
-	document.querySelectorAll('.cbtns button').forEach((b) =>
+	document.querySelectorAll<HTMLButtonElement>('.cbtns button').forEach((b) =>
 		b.addEventListener('pointerdown', (e) => {
 			e.preventDefault();
-			chooseCode(b.dataset.c);
+			chooseCode(b.dataset.c!);
 		})
 	);
 	$('bStart').onclick = startGame;
@@ -6411,7 +6644,7 @@ export function createGame(ROOT, OPTS = {}) {
 		if (s.started && s.phase === 'play' && (s.era === 5 || !s.heim)) judge(false);
 	};
 	/* start at a later era: a typical office from the eras before, then the shop that opens the chosen era */
-	const KITS = {
+	const KITS: Record<number, IKit> = {
 		2: {
 			up: { clerk: 3, calc: 1, arch: 1, elec: 1, spec: 1 },
 			cli0: 25 / CS,
@@ -6543,7 +6776,7 @@ export function createGame(ROOT, OPTS = {}) {
 			earned: 12000
 		}
 	};
-	function startAt(n) {
+	function startAt(n: number) {
 		lastPick = null;
 		const k = KITS[n];
 		const l = s.lang,
@@ -6564,11 +6797,11 @@ export function createGame(ROOT, OPTS = {}) {
 			s.eu = s.euro = s.y2kW = true;
 		}
 		if (n >= 6) {
-			s.agent = k.agent;
+			s.agent = k.agent ?? null;
 			s.m20 = s.m22 = s.v22 = s.b24 = s.v25 = true;
 		}
 		if (n >= 5) {
-			s.erp = k.erp;
+			s.erp = k.erp ?? null;
 			s.svc = s.e02 = s.e06 = s.e13 = true;
 			s.rules = { be: 'n', food: 'v', eu: 'eu', svc: 'rc' };
 		}
@@ -6587,8 +6820,8 @@ export function createGame(ROOT, OPTS = {}) {
 		save();
 	}
 	$('ovIntro')
-		.querySelectorAll('[data-jump]')
-		.forEach((b) => (b.onclick = () => startAt(+b.dataset.jump)));
+		.querySelectorAll<HTMLButtonElement>('[data-jump]')
+		.forEach((b) => (b.onclick = () => startAt(+b.dataset.jump!)));
 	$('bSnd').onclick = () => {
 		s.snd = !s.snd;
 		text();
@@ -6648,8 +6881,8 @@ export function createGame(ROOT, OPTS = {}) {
 	raf = requestAnimationFrame(frame);
 
 	if (TEST)
-		window.G = {
-			AUDITF: (e) => AUDIT(e, 'veteran').fine,
+		(window as unknown as { G?: object }).G = {
+			AUDITF: (e: number) => AUDIT(e, 'veteran').fine,
 			judgeEv,
 			get ev() {
 				return s.ev;
@@ -6669,10 +6902,10 @@ export function createGame(ROOT, OPTS = {}) {
 			tickAudit,
 			pickPkg,
 			chooseCode,
-			setTy(t) {
+			setTy(t: string) {
 				s.audTy = t;
 			},
-			setAud(v) {
+			setAud(v: number) {
 				audT = v;
 			},
 			get s() {
@@ -6687,7 +6920,7 @@ export function createGame(ROOT, OPTS = {}) {
 			step,
 			fillStart,
 			fillEnd,
-			buy: (id) => buy(E().ups.find((u) => u.id === id)),
+			buy: (id: string) => buy(E().ups.find((u: IUp) => u.id === id)!),
 			visibleUps,
 			doReview,
 			act,
@@ -6707,8 +6940,8 @@ export function createGame(ROOT, OPTS = {}) {
 		};
 
 	return {
-		setLang(l) {
-			if (['nl', 'en', 'fr'].includes(l) && l !== s.lang) {
+		setLang(l: string) {
+			if (isLang(l) && l !== s.lang) {
 				s.lang = l;
 				text();
 				save();
@@ -6721,12 +6954,16 @@ export function createGame(ROOT, OPTS = {}) {
 			cancelAnimationFrame(raf);
 			try {
 				Music.stop();
-			} catch (e) {}
+			} catch {
+				// best effort: storage, audio or the pointer may not be available
+			}
 			try {
 				if (AC) AC.close();
-			} catch (e) {}
+			} catch {
+				// best effort: storage, audio or the pointer may not be available
+			}
 			document.body.style.overflow = '';
-			if (TEST) delete window.G;
+			if (TEST) delete (window as unknown as { G?: object }).G;
 		}
 	};
 }
