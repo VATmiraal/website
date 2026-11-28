@@ -100,7 +100,20 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
 /* bought upgrades leave the list and become a quiet row of chips, so the list only changes when you buy */
 .owned{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;align-items:center}
 .owned[hidden]{display:none}
-.shopHd{display:flex;align-items:baseline;gap:8px}.shopHd .kick{flex:1}#lPause,#bShopX,#shopBar,#shopBg{display:none}
+.shopHd{display:flex;align-items:baseline;gap:8px}.shopHd .kick{flex:1}#shopBg{display:none}
+/* upgrades open in a panel; the game pauses while it is open. Desktop: a drawer on the right. Phone: a sheet from the bottom */
+#upsCard{display:none}
+body.shopOpen{overflow:hidden}
+body.shopOpen #upsCard{display:block;position:fixed;top:0;right:0;bottom:0;width:min(460px,94vw);z-index:9;overflow-y:auto;overscroll-behavior:contain;margin:0;border-radius:16px 0 0 16px;padding:16px 16px 24px;box-shadow:-10px 0 30px rgba(0,0,0,.18)}
+body.shopOpen #shopBg{display:block;position:fixed;inset:0;z-index:8;background:rgba(15,15,15,.45)}
+.shopHd{position:sticky;top:-16px;background:var(--card);margin:-16px -16px 10px;padding:16px 16px 8px;z-index:1}
+#lPause{font-size:11px;color:var(--faint)}
+#bShopX{border:0;background:var(--ins-t);border-radius:8px;min-width:36px;min-height:32px;font-size:14px;cursor:pointer}
+#shopBar{display:flex;width:100%;min-height:54px;padding:0 18px;align-items:center;justify-content:space-between;gap:10px;border:0;border-radius:12px;background:var(--mark);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .15s}
+#shopBar span{font-size:13px;font-weight:500;opacity:.8;font-variant-numeric:tabular-nums}
+#shopBar.can{background:var(--att)}#shopBar.can span{opacity:1;font-weight:700}
+#shopBar.pop{animation:barPop .5s var(--ease)}
+@keyframes barPop{40%{transform:scale(1.03)}}
 .owned .ok{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-right:2px}
 .owned .chip{font-size:12px;font-weight:600;color:var(--muted);background:var(--card);border:1px solid var(--line2);border-radius:999px;padding:2px 9px;white-space:nowrap}
 .foot{font-size:12px;color:var(--faint);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -149,18 +162,9 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
   .kick{font-size:10.5px;margin-bottom:6px}
   /* upgrades: a bar at the bottom opens a sheet; the game pauses while it is open */
   .wrap{padding-bottom:76px}
-  #upsCard{display:none}
-  body.shopOpen{overflow:hidden}
-  body.shopOpen #upsCard{display:block;position:fixed;left:0;right:0;bottom:0;z-index:9;max-height:80vh;overflow-y:auto;overscroll-behavior:contain;margin:0;border-radius:16px 16px 0 0;padding:12px 12px 22px;box-shadow:0 -10px 30px rgba(0,0,0,.18)}
-  body.shopOpen #shopBg{display:block;position:fixed;inset:0;z-index:8;background:rgba(15,15,15,.45)}
-  .shopHd{position:sticky;top:-12px;background:var(--card);margin:-12px -12px 8px;padding:12px 12px 6px;z-index:1}
-  #lPause{display:inline;font-size:11px;color:var(--faint)}
-  #bShopX{display:block;border:0;background:var(--ins-t);border-radius:8px;min-width:36px;min-height:32px;font-size:14px;cursor:pointer}
-  #shopBar{display:flex;position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:7;min-height:50px;padding:0 16px;align-items:center;justify-content:space-between;gap:10px;border:0;border-radius:12px;background:var(--mark);color:#fff;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.2);cursor:pointer}
-  #shopBar span{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
-  #shopBar.can{background:var(--att)}#shopBar.can span{opacity:1;font-weight:700}
-  #shopBar.pop{animation:barPop .5s var(--ease)}
-  @keyframes barPop{40%{transform:scale(1.04)}}
+  body.shopOpen #upsCard{top:auto;left:0;width:auto;max-height:80vh;border-radius:16px 16px 0 0;padding:12px 12px 22px;box-shadow:0 -10px 30px rgba(0,0,0,.18)}
+  .shopHd{top:-12px;margin:-12px -12px 8px;padding:12px 12px 6px}
+  #shopBar{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:7;width:auto;min-height:50px;padding:0 16px;box-shadow:0 4px 16px rgba(0,0,0,.2)}
   .ups{display:flex;flex-direction:column;gap:8px}
   .up{padding:10px 12px;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.up .c{grid-row:span 2;align-self:center}
   .up .d{display:block;font-size:12.5px;line-height:1.35}.up .fx{min-height:0;font-size:12px}.up .fx i{display:inline}
@@ -199,6 +203,7 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
       </div>
       <div class="fines"><span id="lFines"></span><b id="vFines">0</b></div>
     </section>
+    <button id="shopBar" hidden><b id="shopL"></b><span id="shopS"></span></button>
     <div class="acts" id="acts">
       <button id="tap"><span id="lTap"></span><span class="keys" id="keys"></span></button>
       <div id="codes" hidden><div class="inv" id="invBox"><span class="kick" id="lInv"></span><b id="invTxt"></b><span class="res" id="invRes"></span></div><div class="cbtns"><button data-c="n" id="cN"></button><button data-c="v" id="cV"></button><button data-c="eu" id="cE"></button><button data-c="rc" id="cR" hidden></button></div></div>
@@ -215,7 +220,7 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
     <div class="foot"><span id="lNote"></span><button id="bReset"></button></div>
   </div>
 </main>
-<div id="shopBg"></div><button id="shopBar" hidden><b id="shopL"></b><span id="shopS"></span></button>
+<div id="shopBg"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <script>
 {
@@ -1201,10 +1206,9 @@ function showEra(){$('ovEra').classList.add('show');setTimeout(()=>$('ovEra').cl
 function startGame(){s.started=true;if(s.mus)Music.start(1);$('ovIntro').classList.remove('show');showEra();s.lastProg=s.t;save()}
 const playing=()=>s.started&&!shopOpen&&(s.phase==='play'||s.phase==='free'||s.phase==='eye');
 /* phones: the upgrades live in a sheet; opening it pauses the game */
-let shopOpen=false,barCan=0;const PHONE=matchMedia('(max-width:600px)');
+let shopOpen=false,barCan=0;
 function shop(o){if(o&&!(s.started&&(s.phase==='play'||s.phase==='free')))return;shopOpen=!!o;if(o)fillEnd();document.body.classList.toggle('shopOpen',shopOpen);if(o)$('upsCard').scrollTop=0;ui()}
 $('shopBar').onclick=()=>shop(true);$('bShopX').onclick=$('shopBg').onclick=()=>shop(false);
-PHONE.addEventListener('change',()=>{if(!PHONE.matches&&shopOpen)shop(false)});
 let snap6=null;try{snap6=localStorage.getItem('vtth2snap')}catch(e){}
 
 /* ================= hints ================= */
