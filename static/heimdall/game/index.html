@@ -54,7 +54,7 @@ button:focus-visible,#scene:focus-visible{outline:2px solid var(--acc);outline-o
 .btn[disabled]{opacity:.4;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .kc{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.55em;margin-left:.5em;padding:0 .35em;border:1px solid currentColor;border-bottom-width:2px;border-radius:5px;font:600 .72em/1 inherit;font-family:inherit;opacity:.6;vertical-align:.08em}
-.kco{display:none}.keys .kco{display:inline-flex}
+.kco{display:none}.haskeys .kco{display:inline-flex}
 #bShopX .kc{margin-left:.4em}
 .cbtns button{position:relative}.cbtns .kc{position:absolute;top:5px;right:6px;margin:0;font-size:10.5px}
 .share{margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--line2)}
@@ -703,7 +703,7 @@ let lastEv=null;
 const HASKEYS=matchMedia('(hover: hover) and (pointer: fine)').matches;
 /* desktop and laptop: each button shows its key as a small keycap */
 function setK(el,txt,k){const sig=txt+'|'+(HASKEYS?k:'');if(el.dataset.k===sig)return;el.dataset.k=sig;el.textContent=txt;if(HASKEYS&&k){const b=document.createElement('kbd');b.className='kc';b.textContent=k;el.appendChild(b)}}
-if(HASKEYS)document.documentElement.classList.add('keys');
+if(HASKEYS)document.documentElement.classList.add('haskeys');
 function judgeEv(saysOk){const e=s.ev;if(!e||s.phase!=='play')return;
   if(saysOk){evMiss();lastEv={res:'miss',k:e.k,t:performance.now()};snd('warn')}else{bookEvent(EVADV5);if(e.k==='brx')s.ukStale=.05;lastEv={res:'catch',k:e.k,t:performance.now()};snd('key')}
   s.ev=null;arm=1}
