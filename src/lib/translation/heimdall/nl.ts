@@ -7,7 +7,8 @@ export const messages = {
 		back: '← Terug naar home',
 		gameTitle: 'Zeventig jaar btw-boekhouding in tien minuten',
 		gameSub: 'Van de typmachine tot Heimdall: speel ons pixelspel en merk zelf waar het misloopt.',
-		gameCta: 'Speel het spel'
+		gameCta: 'Speel het spel',
+		gameLink: 'Of speel eerst het spel: zeventig jaar btw-boekhouding in tien minuten →'
 	},
 	form: {
 		kicker: 'Heimdall-pilotlicentie',
