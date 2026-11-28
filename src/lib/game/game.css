@@ -1695,3 +1695,78 @@
 	fill: var(--faint);
 	font-size: 11px;
 }
+/* dated law changes: the game pauses, turns (almost) grey, and the change shows as a dialog
+   (Overlays.svelte) */
+.vg #scene,
+.vg .panel,
+.vg .top {
+	transition: filter 0.35s var(--ease);
+}
+.vg.noted #scene,
+.vg.noted .panel,
+.vg.noted .top {
+	filter: grayscale(0.82) brightness(0.94);
+}
+.vg .noteBg {
+	position: fixed;
+	inset: 0;
+	z-index: 184;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	background: rgba(15, 15, 15, 0.28);
+	cursor: default;
+}
+.vg .ban.pause {
+	position: fixed;
+	left: 50%;
+	top: 50%;
+	right: auto;
+	bottom: auto;
+	z-index: 186;
+	width: min(480px, calc(100vw - 32px));
+	max-height: calc(100dvh - 32px);
+	overflow-y: auto;
+	margin: 0;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 14px;
+	padding: 18px 20px;
+	border-left-width: 4px;
+	font-size: 16px;
+	line-height: 1.5;
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+}
+.vg .ban.pause.show {
+	transform: translate(-50%, -50%);
+}
+.vg .ban.pause span {
+	flex: none;
+}
+.vg .ban .pk {
+	margin: 0 0 -6px;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--faint);
+}
+.vg .ban .nb {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+.vg .ban.pause button {
+	min-height: 44px;
+	padding: 0 18px;
+	font-size: 15px;
+}
+.vg .ban.pause button.sec {
+	background: var(--ins-t);
+	color: inherit;
+}
+.vg .ban button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}

@@ -262,6 +262,8 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 			shopN: '{n} te koop',
 			shopNx: 'volgende: {p}',
 			paused: 'spel gepauzeerd',
+			noteOk: 'Verder',
+			noteLater: 'Later',
 			U: {
 				clerk: ['Bediende', 'Typt zelf een factuur om de 4 seconden.'],
 				calc: ['Rekenmachine', 'Totalen in één slag: minder aanslagen per factuur.'],
@@ -978,6 +980,8 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 			shopN: '{n} affordable',
 			shopNx: 'next: {p}',
 			paused: 'game paused',
+			noteOk: 'Continue',
+			noteLater: 'Later',
 			U: {
 				clerk: ['Clerk', 'Types an invoice every 4 seconds.'],
 				calc: ['Adding machine', 'Totals in one go: fewer keystrokes per invoice.'],
@@ -1673,6 +1677,8 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 			shopN: '{n} à votre portée',
 			shopNx: 'prochain : {p}',
 			paused: 'jeu en pause',
+			noteOk: 'Continuer',
+			noteLater: 'Plus tard',
 			U: {
 				clerk: ['Employée', 'Tape une facture toutes les 4 secondes.'],
 				calc: ['Machine à calculer', "Les totaux d'un coup : moins de frappes par facture."],
@@ -3234,6 +3240,8 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 		V.tap.label = L.tap[s.era];
 		V.shopLabel = L.ups;
 		V.pausedLabel = L.paused;
+		V.banner.okLabel = L.noteOk as string;
+		V.banner.laterLabel = L.noteLater as string;
 		V.boughtLabel = L.bought;
 		V.foot.note = L.note;
 		V.foot.reset = sure ? L.sure : L.reset;
@@ -4291,7 +4299,87 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 	let banKey: string | null = null,
 		banArg: Record<string, unknown> = {},
 		banT = 0;
+	/* dated law changes pause the game and show as a dialog; the rest stays a passing banner */
+	const PAUSE = new Set([
+		'v69',
+		'vat',
+		'vatSpec',
+		'r78',
+		'r78Spec',
+		'rateCell',
+		'rateSpec',
+		'rateEv',
+		'rateMaint',
+		'eu',
+		'y2kWarn',
+		'euro',
+		'euro2',
+		'e06',
+		'e06Spec',
+		'svc',
+		'svcSpec',
+		'e13',
+		'm20',
+		'm20Spec',
+		'm22',
+		'v22',
+		'b24',
+		'v25',
+		'p26',
+		'p26a',
+		'h26',
+		't26',
+		'e28',
+		'e28a',
+		'v28'
+	]);
+	// waiting until the game is free to show them (era title, shop or a pop-up in the way): key, arg, era
+	const pending: [string, Record<string, unknown>, number][] = [];
+	let noteOn = false,
+		noteKey = '';
 	function banner(key: string, arg: Record<string, unknown> = {}, keep?: boolean) {
+		if (!keep && PAUSE.has(key)) {
+			pending.push([key, arg, s.era]);
+			return;
+		}
+		showBanner(key, arg, keep);
+		if (!keep && noteOn) endNote();
+	}
+	function noteFree() {
+		return (
+			s.started &&
+			(s.phase === 'play' || s.phase === 'free') &&
+			!shopOpen &&
+			!V.modal &&
+			!V.eraOv.show &&
+			!V.intro.show
+		);
+	}
+	function openNote() {
+		while (pending.length && pending[0][2] !== s.era) pending.shift();
+		if (noteOn || !pending.length || !noteFree()) return;
+		const [k, a] = pending.shift()!;
+		showBanner(k, a);
+		noteOn = true;
+		noteKey = k;
+		held = false;
+		fillEnd();
+		Music.duck(true);
+		V.banner.pause = true;
+		V.banner.ready = false;
+		setTimeout(() => (V.banner.ready = true), 700);
+	}
+	function endNote() {
+		noteOn = false;
+		V.banner.pause = false;
+		V.banner.ready = false;
+		Music.duck(false);
+		// the dialog itself has been read; an open rate change stays as a banner with its fix button,
+		// and a banner that replaced the dialog (formulas updated) gets its usual time
+		if (banKey === noteKey && banKey !== 'rateEv') banClose();
+		else banT = performance.now();
+	}
+	function showBanner(key: string, arg: Record<string, unknown> = {}, keep?: boolean) {
 		banKey = key;
 		banArg = arg;
 		V.banner.show = true;
@@ -5099,6 +5187,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 		save();
 	}
 	function showEra() {
+		pending.length = 0;
 		V.eraOv.show = true;
 		setTimeout(() => (V.eraOv.show = false), 3400);
 		if (s.era >= 2)
@@ -5129,7 +5218,10 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 		save();
 	}
 	const playing = () =>
-		s.started && !shopOpen && (s.phase === 'play' || s.phase === 'free' || s.phase === 'eye');
+		s.started &&
+		!shopOpen &&
+		!noteOn &&
+		(s.phase === 'play' || s.phase === 'free' || s.phase === 'eye');
 	/* phones: the upgrades live in a sheet; opening it pauses the game */
 	let shopOpen = false,
 		barCan = 0;
@@ -6508,6 +6600,7 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 	function frame(now: number) {
 		const dt = Math.min(0.1, (now - last) / 1000);
 		last = now;
+		openNote();
 		step(dt);
 		tickAudit(dt);
 		draw();
@@ -6550,6 +6643,12 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 			return;
 		}
 		if (V.modal) return;
+		// the pausing dialog: only Enter or Esc close it, and no key reaches the game or a focused button
+		if (noteOn) {
+			if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') e.preventDefault();
+			if ((e.key === 'Enter' || e.key === 'Escape') && V.banner.ready) endNote();
+			return;
+		}
 		const tg = e.target as HTMLElement | null;
 		if (
 			s.era === 6 &&
@@ -6934,6 +7033,9 @@ export function createGame(ROOT: HTMLElement, OPTS: IGameOptions): IGameApi {
 			if (s.started && s.phase === 'play' && (s.era === 5 || !s.heim)) judge(ok);
 		},
 		judgeEvent: (ok: boolean) => judgeEv(ok),
+		noteOk: () => {
+			if (noteOn && V.banner.ready) endNote();
+		},
 		bannerAction: () => {
 			if (banKey === 'rateEv') fixRate();
 			else if (banKey === 'floppy') swapFloppy();
