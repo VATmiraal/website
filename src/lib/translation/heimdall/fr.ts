@@ -5,6 +5,7 @@ export const messages = {
 		sub: 'La comptabilité par exception : la routine automatisée, seuls les cas complexes pour vous. Heimdall arrive bientôt.',
 		notify: 'Inscrivez-moi pour une licence pilote →',
 		back: "← Retour à l'accueil",
+		gameName: 'De la machine à écrire à Heimdall',
 		gameTitle: 'Soixante-dix ans de comptabilité TVA en dix minutes',
 		gameSub:
 			'De la machine à écrire à Heimdall : jouez à notre jeu en pixels et voyez par vous-même où ça coince.',

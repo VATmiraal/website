@@ -19,6 +19,8 @@
 	// Mark the Pricing nav link as the current page on any /heimdall/pricing route.
 	let isPricing = $derived(path.startsWith('/heimdall/pricing'));
 	let isEngine = $derived(path.startsWith('/engine'));
+	// The game is where visitors from a shared link land: keep the contact button there.
+	let isGame = $derived(path.startsWith('/heimdall/game'));
 	// Team and the legal pages share a simple Home / product-shortcut nav.
 	let isTeamNav = $derived(
 		path.startsWith('/team') || path.startsWith('/privacy') || path.startsWith('/impressum')
@@ -86,11 +88,8 @@
 			aria-current={isPricing ? 'page' : undefined}
 			{onclick}>{m.nav.pricing}</a
 		>
-		<!-- the game is a static page outside the SvelteKit router -->
-		<a
-			href={`/heimdall/game/index.html?lang=${page.data.lang ?? 'en'}`}
-			data-sveltekit-reload
-			{onclick}>{m.nav.game}</a
+		<a href={localePath('/heimdall/game')} aria-current={isGame ? 'page' : undefined} {onclick}
+			>{m.nav.game}</a
 		>
 		<a href={localePath('/team')} {onclick}>{m.nav.team}</a>
 	{:else if isEngine}
@@ -145,7 +144,7 @@
 					{@render socialIcons(undefined)}
 				</div>
 			{/if}
-			{#if !isEngine && !isDark}
+			{#if (!isEngine && !isDark) || isGame}
 				<a class="contact-cta" href="mailto:info@vatmiraal.be">{m.nav.contact}</a>
 			{/if}
 		{/if}
@@ -184,7 +183,7 @@
 				<a href={localePath('/team')} onclick={closeMenu}>{m.nav.team}</a>
 			{/if}
 		</nav>
-		{#if !isEngine && !isDark}
+		{#if (!isEngine && !isDark) || isGame}
 			<a class="contact-cta" href="mailto:info@vatmiraal.be" onclick={closeMenu}>{m.nav.contact}</a>
 		{/if}
 		{@render langSwitch(isDark ? 'dark' : 'light')}
