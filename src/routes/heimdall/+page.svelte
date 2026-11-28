@@ -5,13 +5,10 @@
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import ShareBar from '$lib/components/ShareBar.svelte';
-	import { SITE_URL } from '$lib/site';
 
 	let m = $derived(tr());
 	let hp = $derived(m.heimdall.page);
 	let gameHref = $derived(`/heimdall/game/index.html?lang=${page.data.lang ?? 'en'}`);
-	let gameShareUrl = $derived(`${SITE_URL}${gameHref}`);
 
 	let containerEl: HTMLDivElement | undefined = $state();
 	let videoEl: HTMLVideoElement | undefined = $state();
@@ -102,13 +99,13 @@
 	</div>
 
 	<a class="notify" href={localePath('/heimdall/pilot')}>{hp.notify}</a>
+	<a class="play" href={gameHref} data-sveltekit-reload>{hp.gameLink}</a>
 </section>
 
 <!-- the game is a static page outside the SvelteKit router, so the link needs a full page load -->
 <section class="game" data-sveltekit-reload>
 	<SectionHeader title={hp.gameTitle} subtitle={hp.gameSub} />
 	<Button href={gameHref} size="lg">{hp.gameCta}</Button>
-	<ShareBar title={hp.gameTitle} url={gameShareUrl} label={hp.gameTitle} compact />
 </section>
 
 <style>
@@ -160,7 +157,7 @@
 	.video {
 		flex: 0 1 auto;
 		min-height: 0;
-		width: min(100%, 820px, calc((100dvh - var(--header-height) - 19rem) * 16 / 9));
+		width: min(100%, 820px, calc((100dvh - var(--header-height) - 21.5rem) * 16 / 9));
 		aspect-ratio: 16 / 9;
 		margin-top: clamp(0rem, 1vh, 0.5rem);
 		position: relative;
@@ -251,6 +248,17 @@
 		gap: var(--space-6);
 		padding: var(--space-16) 6%;
 		text-align: center;
+	}
+
+	.play {
+		margin-top: calc(-1 * var(--space-2));
+		font-size: var(--font-size-sm);
+		color: var(--color-text-on-dark-muted);
+		text-decoration: none;
+	}
+
+	.play:hover {
+		color: var(--color-text-on-dark);
 	}
 
 	.notify:hover {

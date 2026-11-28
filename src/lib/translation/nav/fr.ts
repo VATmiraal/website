@@ -4,6 +4,7 @@ export const messages = {
 	engine: 'Moteur',
 	heimdall: 'Heimdall',
 	pricing: 'Tarifs',
+	game: 'Jeu',
 	docs: 'Pour les développeurs',
 	team: 'Équipe',
 	contact: 'Contactez-nous',

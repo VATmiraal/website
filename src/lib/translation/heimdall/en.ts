@@ -8,7 +8,8 @@ export const messages = {
 		gameTitle: 'Seventy years of VAT bookkeeping in ten minutes',
 		gameSub:
 			'From the typewriter to Heimdall: play our pixel game and see for yourself where it goes wrong.',
-		gameCta: 'Play the game'
+		gameCta: 'Play the game',
+		gameLink: 'Or play the game first: seventy years of VAT bookkeeping in ten minutes →'
 	},
 	form: {
 		kicker: 'Heimdall pilot license',

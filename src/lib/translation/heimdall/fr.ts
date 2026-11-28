@@ -8,7 +8,8 @@ export const messages = {
 		gameTitle: 'Soixante-dix ans de comptabilité TVA en dix minutes',
 		gameSub:
 			'De la machine à écrire à Heimdall : jouez à notre jeu en pixels et voyez par vous-même où ça coince.',
-		gameCta: 'Jouer'
+		gameCta: 'Jouer',
+		gameLink: "Ou jouez d'abord au jeu : soixante-dix ans de comptabilité TVA en dix minutes →"
 	},
 	form: {
 		kicker: 'Licence pilote Heimdall',

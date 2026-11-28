@@ -86,6 +86,12 @@
 			aria-current={isPricing ? 'page' : undefined}
 			{onclick}>{m.nav.pricing}</a
 		>
+		<!-- the game is a static page outside the SvelteKit router -->
+		<a
+			href={`/heimdall/game/index.html?lang=${page.data.lang ?? 'en'}`}
+			data-sveltekit-reload
+			{onclick}>{m.nav.game}</a
+		>
 		<a href={localePath('/team')} {onclick}>{m.nav.team}</a>
 	{:else if isEngine}
 		<a href={localePath('/engine')} {onclick}>{m.nav.home}</a>
