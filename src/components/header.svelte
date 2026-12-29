@@ -4,6 +4,7 @@
 	import { onMount, tick } from 'svelte';
 
 	import { MAINTENANCE_MODE } from '$lib/maintenance';
+	import { PRICING_ONLINE } from '$lib/pricing-online';
 	import { tr, localePath } from '$lib/translation/i18n';
 	import LanguageButton from '$lib/components/LanguageButton.svelte';
 
@@ -83,11 +84,13 @@
 	{#if isDark}
 		<a href={localePath('/heimdall')} {onclick}>{m.nav.home}</a>
 		<a href={localePath('/')} {onclick}>{m.nav.products}</a>
-		<a
-			href={localePath('/heimdall/pricing')}
-			aria-current={isPricing ? 'page' : undefined}
-			{onclick}>{m.nav.pricing}</a
-		>
+		{#if PRICING_ONLINE}
+			<a
+				href={localePath('/heimdall/pricing')}
+				aria-current={isPricing ? 'page' : undefined}
+				{onclick}>{m.nav.pricing}</a
+			>
+		{/if}
 		<a href={localePath('/heimdall/game')} aria-current={isGame ? 'page' : undefined} {onclick}
 			>{m.nav.game}</a
 		>
